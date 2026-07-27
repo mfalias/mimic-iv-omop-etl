@@ -1,0 +1,26 @@
+# The only place data location and version live. No path literal and no
+# version literal belongs anywhere in src/ — swapping the demo for full
+# MIMIC-IV must be a change to this file, nothing else.
+
+mimic:
+  # "2.2" = open 100-patient demo (ODbL, no credentialing)
+  # "3.1" = full MIMIC-IV (credentialed). Spec committed but unexercised.
+  version: "2.2"
+  data_root: "data/mimic-iv-demo-2.2"
+
+  # Derived from version; no URL literal in code.
+  base_url: "https://physionet.org/files/mimic-iv-demo/2.2/"
+
+database:
+  host: "localhost"
+  port: 5432
+  name: "mimic_omop"
+  user: "mimic"
+  # Password comes from MIMIC_OMOP_DB_PASSWORD, never this file.
+
+cdm:
+  version: "5.4"
+  # Pinned OHDSI CommonDataModel release the DDL is generated from.
+  ddl_source_tag: "v5.4.2"
+  schema: "cdm"
+  source_schema: "mimiciv"

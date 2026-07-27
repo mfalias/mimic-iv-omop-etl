@@ -1,0 +1,46 @@
+# mimic-iv-omop-etl — repo conventions
+
+MIMIC-IV → OMOP CDM 5.4 ETL. The deliverable is **the pipeline and the data model**, not a clinical finding. No cohort study, no model, no analysis on top.
+
+## Working principles
+
+- **State success criteria before drafting; self-critique against them before delivering.** Code, docs, and plans alike.
+- **Verification method belongs inside the criterion.** "The mapping is correct" is not a criterion. "DQD result JSON committed, every failure named in `docs/dqd-failures.md`" is.
+- **Verify, don't recall.** Read the file, run the check. This repo exists because assumptions about clinical data are expensive.
+- **Surgical changes.** Touch only what the task requires.
+- Commit only when asked; don't push unless told. **No trailers by standing rule** — neither a co-author nor a session link is added automatically.
+- Run through the venv with the src path: `.venv/bin/python -m …`, tests with `.venv/bin/python -m pytest -q`.
+
+## Two hard boundaries
+
+**1. Data never leaves this repo.** The MIMIC-IV demo is ODbL v1.0, and share-alike binds derivative databases — the built CDM is one. So: `data/` gitignored, no dumps or CDM exports in commits or releases, **synthetic rows in documentation, never real demo rows**. That last one is the trap: it looks like ordinary documentation. Reasoning in `docs/licensing.md`; read it before adding any example output.
+
+**2. No clinical claim of any kind.** This is infrastructure. No result about patients is produced or implied, in code, docs, or commit messages.
+
+## What the demo cannot evidence
+
+Three guards, and they are not interchangeable:
+
+- **`scale_evidence: none`** — 100 patients. No claim about volume, throughput, ingest time, or query performance, anywhere, until full MIMIC-IV access lands.
+- **`hosp_only_admissions: untested-on-demo`** — all 100 demo patients have ≥1 ICU stay; full MIMIC-IV is majority hospital-only. That branch never executes here, so it is covered by a **synthetic fixture** rather than merely disclosed. An untested branch is a correctness risk, not a claim you can decline.
+- **Mapping coverage denominators are codes *used*, never dictionary size.** `d_icd_diagnoses` ships complete: 109,775 rows against 1,472 codes actually used.
+
+Synthetic fixtures prove the code matches intent, never that intent is right. Label them as such wherever a number derived from them appears.
+
+## Configuration discipline
+
+`config/config.yaml` is the only place data paths, versions, and URLs live. **No path literal, version literal, or URL anywhere under `src/`.** This is what makes "swapping to full MIMIC-IV is a config change" testable rather than asserted — and it is enforced by test, not by convention.
+
+Schema specs (`config/schema/mimic-<version>.yaml`) are **generated from real downloads**, never hand-written. `mimic-3.1.yaml` is a deliberate stub with null columns; the loader refuses that version until it is generated.
+
+## Layout
+
+```
+config/     config.yaml + per-version schema specs (the conformance gate)
+src/        mimic_omop package; ingest/ now, cdm/ and mapping/ when those Nows start
+sql/        ddl/ generated from OHDSI CommonDataModel; checks/ FK integrity suite
+tests/      pytest; fixtures/ holds synthetic data only
+docs/       licensing, version-gap, reference-etl, vocabulary-setup
+manifests/  committed row counts and checksums
+data/       GITIGNORED — never tracked
+```

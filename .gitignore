@@ -1,0 +1,37 @@
+# Data — never tracked. See docs/licensing.md: the demo is ODbL v1.0 and
+# share-alike binds derivative databases, so neither the source files nor
+# the built CDM may be conveyed publicly. This is a licensing boundary,
+# not just hygiene.
+data/
+vocab/
+*.csv
+*.csv.gz
+*.sql.gz
+*.dump
+
+# Postgres dumps / CDM exports — same reason as above
+pg_dump*
+*.pgdump
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Local config with credentials
+config/local.yaml
+.env
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Local agent config
+.claude/settings.local.json
