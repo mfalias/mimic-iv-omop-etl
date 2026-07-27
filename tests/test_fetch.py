@@ -90,8 +90,11 @@ def test_verify_raises_without_manifest(tmp_path):
 def test_removes_wget_index_artifacts(tmp_path):
     (tmp_path / "hosp").mkdir()
     (tmp_path / "icu").mkdir()
-    for p in [tmp_path / "index.html", tmp_path / "hosp" / "index.html",
-              tmp_path / "icu" / "index.html"]:
+    for p in [
+        tmp_path / "index.html",
+        tmp_path / "hosp" / "index.html",
+        tmp_path / "icu" / "index.html",
+    ]:
         p.write_text("<html></html>")
     keep = tmp_path / "hosp" / "admissions.csv.gz"
     keep.write_bytes(b"x")

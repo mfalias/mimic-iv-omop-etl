@@ -20,10 +20,16 @@ An ETL that transforms MIMIC-IV critical-care data into the **OMOP Common Data M
 ```bash
 make venv      # .venv + dev dependencies
 make fetch     # download the demo, verify against PhysioNet's SHA256SUMS.txt
+make gate      # check the mounted dataset against its schema spec — no database touched
+make load      # gate, render typed DDL, COPY every table, write the row-count manifest
 make check     # lint, typecheck, tests
 ```
 
 `make fetch` is idempotent and resumable — a complete download re-transfers nothing.
+
+`make load` runs **gate → DDL → COPY → count**, in that order and for that reason: nothing is created in the database until the mounted dataset has been proved to match its committed spec, so a rejected dataset cannot leave a half-populated schema behind. Row counts are then written to `manifests/`, and every subsequent load asserts against that committed manifest — exiting non-zero and naming the table on any drift in row count *or* source checksum.
+
+The staging schema is **typed from the spec, not `TEXT`-everywhere**, and `NOT NULL` is carried through. Both are inferred from 100 patients and may not hold at full scale; a load that aborts naming a column is the intended way to discover that. The fix at that point is regenerating the spec from the real release, not widening the staging types.
 
 ## Swapping in full MIMIC-IV
 

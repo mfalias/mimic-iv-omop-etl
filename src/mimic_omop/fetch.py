@@ -98,8 +98,18 @@ def download(cfg: Config) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         [
-            "wget", "-r", "-N", "-c", "-np", "-q", "--show-progress",
-            "--cut-dirs=3", "-nH", "-P", str(root), cfg.mimic.base_url,
+            "wget",
+            "-r",
+            "-N",
+            "-c",
+            "-np",
+            "-q",
+            "--show-progress",
+            "--cut-dirs=3",
+            "-nH",
+            "-P",
+            str(root),
+            cfg.mimic.base_url,
         ],
         check=True,
     )

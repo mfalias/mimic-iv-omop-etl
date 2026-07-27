@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 PIP := .venv/bin/pip
 
-.PHONY: venv fetch verify test lint typecheck check schema-spec clean-artifacts
+.PHONY: venv fetch verify gate load test lint typecheck check schema-spec clean-artifacts
 
 venv:
 	python3 -m venv .venv
@@ -19,6 +19,16 @@ verify:
 	$(PY) -c "from mimic_omop.config import load; from mimic_omop.fetch import verify; \
 	c,f = verify(load().mimic.data_root); \
 	print(f'verified {c-len(f)}/{c}'); raise SystemExit(1 if f else 0)"
+
+## Run the conformance gate alone. Touches no database — use it to check a
+## dataset before committing to a load.
+gate:
+	$(PY) -m mimic_omop.ingest.load --gate-only
+
+## Gate, render typed DDL, COPY every table, write the row-count manifest.
+## Nothing reaches the database until the gate passes.
+load:
+	$(PY) -m mimic_omop.ingest.load
 
 test:
 	$(PY) -m pytest
