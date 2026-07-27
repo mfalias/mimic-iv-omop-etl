@@ -50,7 +50,7 @@ Full MIMIC-IV requires [PhysioNet credentialing](https://physionet.org/settings/
 
 ## Relationship to other MIMIC tooling
 
-- **[OHDSI/MIMIC](https://github.com/OHDSI/MIMIC)** is the reference ETL, and this project works *against* it rather than *from* it. That implementation targets **CDM 5.3.1** on **BigQuery** and last saw a commit in **February 2023**. Its concept-mapping decisions are the valuable part and are credited where adopted; its stack is not. Divergences are documented in [`docs/reference-etl.md`](docs/reference-etl.md).
+- **[OHDSI/MIMIC](https://github.com/OHDSI/MIMIC)** is the reference ETL, and this project works *against* it rather than *from* it. It is **actively maintained** (last commit on `main` 2025-10-20, checked 2026-07-27) and targets **CDM 5.3.1** on **BigQuery** with Python orchestration. The divergence here is therefore about what it targets, not about its currency: CDM 5.4 on local Postgres, so that a stranger can run the whole thing without a cloud account. Its concept-mapping decisions are the valuable part and are credited where adopted; its stack is not. Divergences — including what this project gives up by diverging — are documented in [`docs/reference-etl.md`](docs/reference-etl.md).
 - **[healthylaife/MIMIC-IV-Data-Pipeline](https://github.com/healthylaife/MIMIC-IV-Data-Pipeline)** is *not* an OMOP pipeline, despite superficial similarity — it is an ML feature-extraction and cohort-building framework producing model-ready datasets, not a common data model. Different deliverable entirely.
 
 ## Licensing

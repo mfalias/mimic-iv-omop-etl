@@ -1,0 +1,18 @@
+{
+  "cdm_version": "5.4",
+  "ddl_source_tag": "v5.4.2",
+  "schema": "cdm",
+  "steps_applied": [
+    "ddl",
+    "primary_keys",
+    "indices"
+  ],
+  "scale_evidence": "none",
+  "note": "Counted from the Postgres catalog after applying the pinned OHDSI DDL, not from the scripts. Structure only: this manifest says the model was built as specified and nothing about any data in it.",
+  "counts": {
+    "tables": 39,
+    "primary_keys": 28,
+    "indices": 70,
+    "foreign_keys": 0
+  }
+}

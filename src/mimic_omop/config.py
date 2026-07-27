@@ -9,8 +9,10 @@ URL. Swapping the 100-patient demo for full MIMIC-IV is a change to
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 
 import yaml
 
@@ -48,6 +50,31 @@ class CdmConfig:
     ddl_source_tag: str
     schema: str
     source_schema: str
+    results_schema: str
+    ddl_dialect: str
+    ddl_base_url: str
+    ddl_file_template: str
+    source_metadata: Mapping[str, object]
+
+    @property
+    def ddl_dir(self) -> Path:
+        """Where the pinned upstream DDL is vendored, one directory per tag."""
+        return REPO_ROOT / "sql" / "ddl" / f"omop-cdm-{self.ddl_source_tag}"
+
+    @property
+    def ddl_checksums_path(self) -> Path:
+        return REPO_ROOT / "manifests" / f"checksums-omop-cdm-{self.ddl_source_tag}.json"
+
+    def ddl_filename(self, step: str) -> str:
+        return self.ddl_file_template.format(
+            dialect=self.ddl_dialect, version=self.version, step=step
+        )
+
+    def ddl_url(self, step: str) -> str:
+        base = self.ddl_base_url.format(
+            tag=self.ddl_source_tag, version=self.version, dialect=self.ddl_dialect
+        )
+        return f"{base}/{self.ddl_filename(step)}"
 
 
 @dataclass(frozen=True)
@@ -89,5 +116,10 @@ def load(path: Path | None = None) -> Config:
             ddl_source_tag=c["ddl_source_tag"],
             schema=c["schema"],
             source_schema=c["source_schema"],
+            results_schema=c["results_schema"],
+            ddl_dialect=c["ddl_dialect"],
+            ddl_base_url=c["ddl_base_url"],
+            ddl_file_template=c["ddl_file_template"],
+            source_metadata=MappingProxyType(dict(c["source_metadata"])),
         ),
     )

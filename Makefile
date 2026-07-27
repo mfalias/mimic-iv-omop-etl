@@ -1,7 +1,8 @@
 PY := .venv/bin/python
 PIP := .venv/bin/pip
 
-.PHONY: venv fetch verify gate load test lint typecheck check schema-spec clean-artifacts
+.PHONY: venv fetch verify gate load test lint typecheck check schema-spec clean-artifacts \
+        cdm-verify cdm-ddl cdm-checks r-install dqd achilles
 
 venv:
 	python3 -m venv .venv
@@ -29,6 +30,47 @@ gate:
 ## Nothing reaches the database until the gate passes.
 load:
 	$(PY) -m mimic_omop.ingest.load
+
+## Re-hash the vendored OMOP CDM DDL against its committed checksum manifest.
+## Touches no database.
+cdm-verify:
+	$(PY) -m mimic_omop.cdm.ddl --verify-only
+
+## Drop and rebuild the CDM schema from the pinned OHDSI DDL: tables, primary
+## keys, indices, then foreign keys. Constraints go last because the populated
+## build must interleave a load before them — see src/mimic_omop/cdm/ddl.py.
+##   make cdm-ddl STEPS=ddl,primary_keys      # empty shell, load to follow
+##   make cdm-ddl STEPS=indices,constraints NO_RECREATE=1
+STEPS ?= ddl,primary_keys,indices,constraints
+cdm-ddl:
+	$(PY) -m mimic_omop.cdm.ddl --steps $(STEPS) $(if $(NO_RECREATE),--no-recreate,)
+
+## Populate cdm_source, the CDM's own metadata row. Not optional: the Data
+## Quality Dashboard refuses to start without it. No patient record is
+## involved. Must run BEFORE constraints while the vocabulary is unloaded —
+## cdm_version_concept_id carries a foreign key into an empty CONCEPT table.
+cdm-source:
+	$(PY) -m mimic_omop.cdm.source --cdm-release-date $(shell date +%F)
+
+## Orphan foreign-key suite. A stranger runs this against their own build.
+cdm-checks:
+	$(PY) -m mimic_omop.cdm.checks
+
+## OHDSI R toolchain. Requires a JDK already installed and R reconfigured:
+##   brew install --cask temurin@17 && sudo R CMD javareconf
+## R is not optional here — the Data Quality Dashboard imports rJava directly.
+## See docs/dqd-setup.md.
+r-install:
+	Rscript r/install.R
+
+## Run the Data Quality Dashboard against the CDM and commit its result JSON.
+dqd:
+	Rscript r/run_dqd.R
+
+## Achilles. Against an empty CDM this is a toolchain smoke test only and its
+## output is labelled non-evidentiary — see docs/dqd-setup.md.
+achilles:
+	Rscript r/run_achilles.R
 
 test:
 	$(PY) -m pytest

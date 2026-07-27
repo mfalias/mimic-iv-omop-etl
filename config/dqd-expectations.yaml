@@ -1,0 +1,63 @@
+# Pre-registered DQD failures that are artefacts of the 100-patient demo
+# rather than defects in the ETL.
+#
+# WHY THIS FILE IS EMPTY, AND WHY IT EXISTS ANYWAY
+# ------------------------------------------------
+# It is written now, before the populated CDM exists, and that is the entire
+# point. Classifying a failure as "just the sample" *after* seeing it fail is
+# post-hoc rationalisation and is indistinguishable, in the committed artefact,
+# from having found and excused a real defect. Written beforehand, it is
+# pre-registration: a prediction that can be wrong.
+#
+# The rule this file enforces, checked by tests/test_dqd_results.py:
+#
+#   A DQD failure may be classified as a sample artefact ONLY if it appears
+#   here. Anything else that fails is a defect until shown otherwise.
+#
+# WHAT DOES *NOT* BELONG HERE
+# ---------------------------
+# This file registers failures caused by the demo being a 100-PATIENT SAMPLE —
+# things that change when the data grows. It is not a general excuse list.
+#
+# In particular, `vocabulary-not-loaded` failures are deliberately NOT recorded
+# here. They are caused by the OMOP vocabulary being absent, would fail
+# identically against full MIMIC-IV, and have nothing to do with patient count.
+# Filing one here would attribute it to the wrong cause and would predict,
+# falsely, that the full-data run fixes it. They are named in
+# docs/dqd-failures.md under their own class, with a retirement condition that
+# names the vocabulary rather than the sample size.
+#
+# Adding an entry after seeing the run is permitted — this is a working repo,
+# not a clinical trial — but it must be a separate commit that says so in its
+# message, so the sequence stays visible in history rather than being flattened
+# into a file that merely looks prescient.
+#
+# The empty-CDM run (Now #2) needs no entries: every row-level check resolves to
+# Not Applicable, so there is nothing for the sample to distort. This file is
+# for the populated run in Now #3.
+#
+# Entry shape:
+#
+#   - check_name:    measureValueCompleteness      # DQD checkName
+#     cdm_table:     drug_exposure
+#     cdm_field:     drug_source_concept_id        # omit for table-level checks
+#     reason: >
+#       Why the 100-patient demo produces this, stated as a mechanism rather
+#       than an assertion.
+#     retires_when: >
+#       The observable condition under which this entry stops being true, so it
+#       can be deleted rather than accumulating forever. An entry with no
+#       retirement condition is a permanent divergence and belongs in
+#       docs/dqd-failures.md as an accepted divergence instead.
+
+cdm_version: "5.4"
+
+# Guards carried into every DQD run record. The first two are the standing
+# project guards; the third is specific to the conformance step.
+guards:
+  scale_evidence: none
+  hosp_only_admissions: untested-on-demo
+  dqd_evidence: structural-only
+
+# Empty by design. See above.
+sample_artefacts: []

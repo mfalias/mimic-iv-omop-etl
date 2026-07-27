@@ -1,0 +1,32 @@
+{
+  "r_version": "4.3.0",
+  "platform": "aarch64-apple-darwin20",
+  "java_version": "17.0.19",
+  "java_home": "/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home",
+  "packages": {
+    "DataQualityDashboard": "2.8.9",
+    "DatabaseConnector": "6.4.0",
+    "SqlRender": "1.19.2",
+    "Achilles": "1.8",
+    "ParallelLogger": "3.4.2",
+    "rJava": "1.0.11"
+  },
+  "cdm_state": "empty",
+  "cdm_ddl_tag": "v5.4.2",
+  "cdm_version": "5.4",
+  "dqd_evidence": "structural-only",
+  "result_file": "dqd-cdm-v5.4.2-empty.json",
+  "counts": {
+    "checks_executed": 2374,
+    "not_applicable": 1908,
+    "evaluated": 466,
+    "evaluated_tables_present": 31,
+    "evaluated_fields_present": 391,
+    "evaluated_beyond_presence": 44,
+    "failed": 1,
+    "errored": 0
+  },
+  "dqd_reported_percent_passed": 99.96,
+  "do_not_quote": "dqd_reported_percent_passed is DQD's own Overview figure and is MEANINGLESS for this run: it counts Not Applicable checks as passed, so 1908 of 2374 checks that were never evaluated are folded into it. It is recorded here only to make it identifiable, never to be cited.",
+  "note": "Counts, never a rate. Of 2374 checks, 1908 are Not Applicable because their table is empty. The 466 evaluated are dominated by presence checks ( 31 tables + 391 fields ); the remaining 44 are mostly checks against cdm_source, the one table carrying a row, plus measurePersonCompleteness which DQD never marks Not Applicable while its table exists. DQD checks 31 of the CDM's 39 tables — it does not apply table-level checks to the 8 vocabulary tables. That 31 is unrelated to the 31 MIMIC source tables in the staging schema; the coincidence is noted so the two are never conflated. Vocabulary tables are empty, so concept-level checks are Not Applicable for that reason rather than having passed."
+}

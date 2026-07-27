@@ -20,7 +20,48 @@ database:
 
 cdm:
   version: "5.4"
-  # Pinned OHDSI CommonDataModel release the DDL is generated from.
+  # Pinned OHDSI CommonDataModel release the DDL is taken from. v5.4.2 is the
+  # highest 5.4 tag; v6.0.x exists but is explicitly unsupported by OHDSI tools,
+  # so 5.4 is the only version DQD and Achilles will run against at all.
   ddl_source_tag: "v5.4.2"
   schema: "cdm"
   source_schema: "mimiciv"
+  # Achilles and DQD write their own tables. They are kept out of the CDM
+  # schema so that "39 tables" stays a statement about the model rather than
+  # about the model plus whatever tooling happened to run against it.
+  results_schema: "cdm_results"
+
+  # The CDM DDL is not generated here and not hand-written. OHDSI ships the
+  # dialect-rendered SQL inside the tagged release; those files are downloaded
+  # byte-identical and checksummed. A stranger re-verifies by hashing, which is
+  # stronger than re-running a generator and hoping the toolchain matches.
+  ddl_dialect: "postgresql"
+  ddl_base_url: "https://raw.githubusercontent.com/OHDSI/CommonDataModel/{tag}/inst/ddl/{version}/{dialect}"
+  ddl_file_template: "OMOPCDM_{dialect}_{version}_{step}.sql"
+
+  # cdm_source describes the CDM instance. It is metadata, not patient data —
+  # no demo record appears here — but it is not optional: the Data Quality
+  # Dashboard refuses to run until it is populated. It lives in config because
+  # every value changes when the source release changes.
+  source_metadata:
+    cdm_source_name: "MIMIC-IV Clinical Database Demo mapped to OMOP CDM 5.4"
+    cdm_source_abbreviation: "MIMICIV-DEMO-OMOP"     # varchar(25)
+    cdm_holder: "Mohamed Fazdly Alias"
+    source_description: >-
+      100-patient open subset of the MIMIC-IV critical care database,
+      distributed by PhysioNet under the Open Data Commons ODbL v1.0.
+      Hospital and ICU modules; excludes free-text clinical notes.
+    source_documentation_reference: "https://physionet.org/content/mimic-iv-demo/2.2/"
+    cdm_etl_reference: "https://github.com/mfalias/mimic-iv-omop-etl"
+    source_release_date: "2023-01-31"    # PhysioNet publication date for v2.2
+
+    # UNVERIFIED UNTIL THE VOCABULARY LANDS, AND DELIBERATELY LEFT AT ZERO.
+    # The CDM 5.4 field spec says this value must be looked up with
+    #   SELECT * FROM concept WHERE vocabulary_id = 'CDM' AND concept_class = 'CDM'
+    # which requires the Athena vocabulary — still gated on a UMLS licence. 0 is
+    # OMOP's own "no matching concept", so it is the honest placeholder rather
+    # than a guessed integer, and it satisfies the foreign key into CONCEPT once
+    # the vocabulary is loaded without needing to change. Correcting it is a
+    # Now #3 task, not a detail to quietly fill in.
+    cdm_version_concept_id: 0
+    vocabulary_version: "not-loaded"     # varchar(20), NOT NULL upstream

@@ -1,0 +1,17 @@
+{
+  "tool": "Achilles",
+  "version": "1.8",
+  "cdm_state": "empty",
+  "cdm_ddl_tag": "v5.4.2",
+  "outcome": "incomplete",
+  "analyses_started": 183,
+  "analyses_completed": 182,
+  "schema_errors": 0,
+  "failed_analysis_id": 2004,
+  "failure_class": "arithmetic-on-empty-cdm: division by a patient count of zero",
+  "error_message": "Error executing SQL:\norg.postgresql.util.PSQLException: ERROR: division by zero",
+  "cdm_structure_accepted": true,
+  "scale_evidence": "none",
+  "achilles_evidence": "structural-only",
+  "note": "Toolchain smoke test against an empty CDM. It evidences one thing only: whether a second, independent OHDSI tool accepts this CDM's structure. Achilles does NOT run to completion against an empty CDM — analysis 2004 divides by the number of persons, which is zero by construction. That is a consequence of the empty model, not a defect in it: no schema or column error occurred, so the model itself was accepted. Every analysis is empty by construction and no count from this run is quotable as a result. The substantive Achilles criterion belongs to Now #3."
+}
