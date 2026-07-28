@@ -10,6 +10,7 @@ MIMIC-IV → OMOP CDM 5.4 ETL. The deliverable is **the pipeline and the data mo
 - **Surgical changes.** Touch only what the task requires.
 - Commit only when asked; don't push unless told. **No trailers by standing rule** — neither a co-author nor a session link is added automatically.
 - Run through the venv with the src path: `.venv/bin/python -m …`, tests with `.venv/bin/python -m pytest -q`.
+- **Model choice.** Opus for mapping decisions, the three guards, licensing-adjacent docs, and any conformance criterion. Sonnet for loader plumbing, config wiring, and tests with a stated expected row count. If work surfaces a decision mid-task, stop and raise it rather than deciding it on whichever model is loaded.
 
 ## Two hard boundaries
 
