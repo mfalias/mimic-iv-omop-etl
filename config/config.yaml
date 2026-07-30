@@ -65,3 +65,24 @@ cdm:
     # Now #3 task, not a detail to quietly fill in.
     cdm_version_concept_id: 0
     vocabulary_version: "not-loaded"     # varchar(20), NOT NULL upstream
+
+vocabulary:
+  # Athena download, unzipped here. Gitignored and never committed —
+  # redistribution terms, same discipline as data/ and the BIRD databases.
+  # The version below is recorded so a result stays reproducible against a
+  # specific Athena release rather than "whatever was current".
+  root: "vocab"
+  athena_downloaded: "2026-07-30"
+  # Read from VOCABULARY.csv at load time and asserted against this, so the
+  # recorded version cannot drift from the files actually loaded.
+  key_versions:
+    SNOMED: "2025-02-01 SNOMED CT International Edition; 2025-03-01 SNOMED CT US Edition; 2025-04-09 SNOMED CT UK Edition"
+    ICD9CM: "ICD9CM v32 master descriptions"
+    ICD10CM: "ICD10CM FY2026 code descriptions"
+    RxNorm: "RxNorm 20260105"
+    NDC: "NDC 20260222"
+    LOINC: "LOINC 2.80"
+  # CPT4 deliberately not selected: it reaches the CDM only via
+  # procedure_occurrence, which is not a v1 domain, and selecting it would add
+  # the licensed-vocabulary step plus the multi-hour cpt4.jar reconstitution.
+  cpt4_reconstituted: false
