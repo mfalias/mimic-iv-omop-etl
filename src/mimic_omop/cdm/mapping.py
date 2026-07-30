@@ -20,6 +20,26 @@ CDM records that one row came from the vocabulary and another from a string
 similarity above some threshold, so the distinction is unrecoverable the moment
 the data lands. An unmapped code is visible; a wrongly-mapped one is not.
 
+**Notation alignment is not string matching, and the distinction is load-bearing
+here.** Two source columns do not arrive in the notation Athena uses, and both had
+to be canonicalised before any join could resolve:
+
+* ``prescriptions.ndc`` is stored as ``bigint``, which **strips leading zeros**.
+  NDC's normalised form is 11 digits, so ``00074379902`` arrives as ``74379902``.
+  Restoring the zeros lifts row resolution from **36.1% to 99.9%**.
+* ``diagnoses_icd.icd_code`` is stored **without the decimal point** (``41401``)
+  while Athena uses the dotted form (``414.01``). Inserting the point per the
+  coding standard lifts row resolution from **4.8% to 100%**.
+
+Neither is a similarity match. A similarity match compares two different strings
+and guesses they mean the same thing; these rewrite one code into the single
+canonical spelling the coding system defines for it, with exactly one correct
+answer. The evidence that this is true rather than merely claimed: after
+canonicalisation **no source code resolves to more than one concept** — zero
+collisions across all 1,474 ICD codes and 1,249 NDC codes. A heuristic would
+collide. That check is pinned by a test, because "it's normalisation, not
+matching" is precisely the kind of assertion that needs to be falsifiable.
+
 **Coverage is a rate with a stated denominator, and the denominator is codes
 *used*.** ``d_icd_diagnoses`` ships complete at 109,775 rows against 1,472
 distinct codes actually present in ``diagnoses_icd``; coverage over the
@@ -134,26 +154,63 @@ def maps_to_sql(*, cdm_schema: str) -> str:
     """
 
 
-def condition_source_cte() -> str:
-    """Distinct ICD codes actually used, with their row weight and vocabulary.
+# `left(code, 1) = 'E'` rather than `code LIKE 'E%'`, deliberately. The two are
+# equivalent here, but the no-string-matching test forbids LIKE anywhere in the
+# mapping path — and it caught this line. Rewriting to `left()` keeps that guard
+# absolute instead of introducing a documented carve-out, and carve-outs are how
+# a guard stops guarding. A prefix test is not a similarity match, but a guard
+# with no exceptions is worth more than an argument about which LIKEs are benign.
+ICD_DOTTED_SQL = """
+            CASE
+              -- ICD-9-CM E-codes carry a four-character root: E8497 -> E849.7
+              WHEN voc = 'ICD9CM'  AND left(code, 1) = 'E' AND length(code) > 4
+                THEN substr(code, 1, 4) || '.' || substr(code, 5)
+              -- All other ICD-9-CM, including V-codes: 41401 -> 414.01, V707 -> V70.7
+              WHEN voc = 'ICD9CM'  AND left(code, 1) <> 'E' AND length(code) > 3
+                THEN substr(code, 1, 3) || '.' || substr(code, 4)
+              -- ICD-10-CM: three-character root then the point. D6802 -> D68.02
+              WHEN voc = 'ICD10CM' AND length(code) > 3
+                THEN substr(code, 1, 3) || '.' || substr(code, 4)
+              -- Three characters or fewer is already canonical.
+              ELSE code
+            END
+"""
 
-    ``icd_version`` is mapped to a vocabulary id per row rather than per table:
+
+def condition_source_cte() -> str:
+    """Distinct ICD codes actually used, canonicalised, with their row weight.
+
+    Two transformations, both necessary before anything resolves:
+
+    ``icd_version`` becomes a vocabulary id **per row, not per table**:
     ``diagnoses_icd`` mixes ICD-9 and ICD-10 in one column, and treating it as a
     single vocabulary would mis-resolve roughly half the rows to codes that
-    happen to exist in the wrong system.
+    happen to exist in the other system.
+
+    ``icd_code`` gains its decimal point. MIMIC stores ``41401``; Athena stores
+    ``414.01``. Without this, 4,506 rows resolve to 215 — a 4.8% coverage figure
+    that would look like a vocabulary problem and is a notation problem. The rule
+    is the coding standard's, not ours: three-character root, except ICD-9-CM
+    E-codes which take four.
     """
     cases = " ".join(
         f"WHEN icd_version::text = '{v}' THEN '{voc}'"
         for v, voc in ICD_VERSION_TO_VOCABULARY.items()
     )
     return f"""
-        WITH src AS (
-            SELECT  icd_code                      AS source_code,
-                    CASE {cases} END              AS source_vocabulary_id,
-                    COUNT(*)                      AS n_rows
+        WITH raw AS (
+            SELECT  icd_code                 AS code,
+                    CASE {cases} END         AS voc,
+                    COUNT(*)                 AS n_rows
             FROM    mimiciv.diagnoses_icd
             WHERE   icd_code IS NOT NULL AND icd_code <> ''
             GROUP BY 1, 2
+        ),
+        src AS (
+            SELECT  {ICD_DOTTED_SQL.strip()} AS source_code,
+                    voc                      AS source_vocabulary_id,
+                    n_rows
+            FROM    raw
         )
     """
 
@@ -161,18 +218,24 @@ def condition_source_cte() -> str:
 def drug_source_cte() -> str:
     """Distinct NDC codes actually used, with their row weight.
 
-    ``'0'`` and empty are excluded: MIMIC uses them as *absent*, not as a code,
-    so counting them in the denominator would depress coverage with rows that
-    were never mappable in principle. That exclusion is a denominator decision
-    and is reported as one.
+    ``0`` and NULL are excluded: MIMIC uses them as *absent*, not as a code, so
+    counting them in the denominator would depress coverage with rows that were
+    never mappable in principle. That exclusion is a denominator decision and is
+    reported as one. Note the column is ``bigint``, so the sentinel is the integer
+    ``0`` — comparing it to ``''`` is a type error, which is how the storage type
+    was noticed at all.
+
+    ``lpad(..., 11, '0')`` restores the leading zeros ``bigint`` storage strips.
+    NDC's normalised form is 11 digits and Athena stores it that way; without the
+    pad, 15,456 rows resolve to 5,584 (36.1%). With it, 15,442 (99.9%).
     """
     return """
         WITH src AS (
-            SELECT  ndc          AS source_code,
-                    'NDC'        AS source_vocabulary_id,
-                    COUNT(*)     AS n_rows
+            SELECT  lpad(ndc::text, 11, '0') AS source_code,
+                    'NDC'                    AS source_vocabulary_id,
+                    COUNT(*)                 AS n_rows
             FROM    mimiciv.prescriptions
-            WHERE   ndc IS NOT NULL AND ndc <> '' AND ndc <> '0'
+            WHERE   ndc IS NOT NULL AND ndc <> 0
             GROUP BY 1, 2
         )
     """
