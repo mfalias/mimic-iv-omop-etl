@@ -1,0 +1,180 @@
+{
+  "athena_downloaded": "2026-07-30",
+  "vocabulary_versions": {
+    "SNOMED": "2025-02-01 SNOMED CT International Edition; 2025-03-01 SNOMED CT US Edition; 2025-04-09 SNOMED CT UK Edition",
+    "ICD9CM": "ICD9CM v32 master descriptions",
+    "ICD10CM": "ICD10CM FY2026 code descriptions",
+    "RxNorm": "RxNorm 20260105",
+    "NDC": "NDC 20260222",
+    "LOINC": "LOINC 2.80"
+  },
+  "cpt4_reconstituted": false,
+  "denominator": "codes used in the source data, never dictionary size",
+  "unmapped_row_counts_withheld": "ODbL: docs/licensing.md requires synthetic rather than real demo rows in documentation. Codes are public coding standards; per-code frequencies are demo-derived, so the listings are ordered by frequency without publishing it. Decision 2026-07-30.",
+  "v1_domains_mapped_from_a_source_code": [
+    "condition_occurrence",
+    "drug_exposure"
+  ],
+  "v1_domains_needing_no_source_vocabulary": [
+    "person",
+    "observation_period",
+    "visit_occurrence",
+    "death"
+  ],
+  "measurement": "deferred to Next 2026-07-30 \u2014 MIMIC-IV v2.2 d_labitems carries no lab code, only free text, so there is nothing to join through concept_relationship 'Maps to'",
+  "coverage": [
+    {
+      "domain": "condition_occurrence",
+      "source": "mimiciv.diagnoses_icd.icd_code",
+      "vocabulary_ids": [
+        "ICD9CM",
+        "ICD10CM"
+      ],
+      "denominator": "codes used in the source data, never dictionary size",
+      "rows_total": 4506,
+      "rows_mapped": 4452,
+      "row_coverage": 0.988,
+      "distinct_codes_total": 1474,
+      "distinct_codes_mapped": 1451,
+      "code_coverage": 0.9844,
+      "unmapped_top": [
+        {
+          "source_code": "Y92.230",
+          "source_vocabulary_id": "ICD10CM"
+        },
+        {
+          "source_code": "Y92.9",
+          "source_vocabulary_id": "ICD10CM"
+        },
+        {
+          "source_code": "Y92.239",
+          "source_vocabulary_id": "ICD10CM"
+        },
+        {
+          "source_code": "Y92.238",
+          "source_vocabulary_id": "ICD10CM"
+        },
+        {
+          "source_code": "197.0",
+          "source_vocabulary_id": "ICD9CM"
+        },
+        {
+          "source_code": "198.5",
+          "source_vocabulary_id": "ICD9CM"
+        },
+        {
+          "source_code": "198.7",
+          "source_vocabulary_id": "ICD9CM"
+        },
+        {
+          "source_code": "Y92.009",
+          "source_vocabulary_id": "ICD10CM"
+        },
+        {
+          "source_code": "197.1",
+          "source_vocabulary_id": "ICD9CM"
+        },
+        {
+          "source_code": "197.7",
+          "source_vocabulary_id": "ICD9CM"
+        },
+        {
+          "source_code": "197.8",
+          "source_vocabulary_id": "ICD9CM"
+        },
+        {
+          "source_code": "198.0",
+          "source_vocabulary_id": "ICD9CM"
+        },
+        {
+          "source_code": "198.3",
+          "source_vocabulary_id": "ICD9CM"
+        },
+        {
+          "source_code": "C78.6",
+          "source_vocabulary_id": "ICD10CM"
+        },
+        {
+          "source_code": "C78.89",
+          "source_vocabulary_id": "ICD10CM"
+        }
+      ]
+    },
+    {
+      "domain": "drug_exposure",
+      "source": "mimiciv.prescriptions.ndc",
+      "vocabulary_ids": [
+        "NDC"
+      ],
+      "denominator": "codes used in the source data, never dictionary size",
+      "rows_total": 15456,
+      "rows_mapped": 15053,
+      "row_coverage": 0.9739,
+      "distinct_codes_total": 1249,
+      "distinct_codes_mapped": 1228,
+      "code_coverage": 0.9832,
+      "unmapped_top": [
+        {
+          "source_code": "61553005148",
+          "source_vocabulary_id": "NDC"
+        },
+        {
+          "source_code": "61553008348",
+          "source_vocabulary_id": "NDC"
+        },
+        {
+          "source_code": "61553020648",
+          "source_vocabulary_id": "NDC"
+        },
+        {
+          "source_code": "19515089452",
+          "source_vocabulary_id": "NDC"
+        },
+        {
+          "source_code": "49281001350",
+          "source_vocabulary_id": "NDC"
+        },
+        {
+          "source_code": "33332001201",
+          "source_vocabulary_id": "NDC"
+        },
+        {
+          "source_code": "33332001101",
+          "source_vocabulary_id": "NDC"
+        },
+        {
+          "source_code": "61553094202",
+          "source_vocabulary_id": "NDC"
+        },
+        {
+          "source_code": "66591018442",
+          "source_vocabulary_id": "NDC"
+        },
+        {
+          "source_code": "33332001001",
+          "source_vocabulary_id": "NDC"
+        },
+        {
+          "source_code": "00338001304",
+          "source_vocabulary_id": "NDC"
+        },
+        {
+          "source_code": "00942064104",
+          "source_vocabulary_id": "NDC"
+        },
+        {
+          "source_code": "08290326730",
+          "source_vocabulary_id": "NDC"
+        },
+        {
+          "source_code": "49452521001",
+          "source_vocabulary_id": "NDC"
+        },
+        {
+          "source_code": "61553025409",
+          "source_vocabulary_id": "NDC"
+        }
+      ]
+    }
+  ]
+}

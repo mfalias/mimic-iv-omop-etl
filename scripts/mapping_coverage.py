@@ -7,9 +7,19 @@ row-weighted and a distinct-code rate are reported, because they answer differen
 questions and routinely diverge: a handful of very common codes failing to map
 hurts the row rate far more than the code rate.
 
-Unmapped codes are listed individually, worst-first by row count, with their
-source vocabulary named. A residual you can name is evidence; a residual you
-summarise is not.
+Unmapped codes are listed individually with their source vocabulary named, and
+**ordered worst-first by row count without publishing the counts**. A residual you
+can name is evidence; a residual you summarise is not.
+
+Why the counts are withheld (decision 2026-07-30, MF): the demo is ODbL and
+`docs/licensing.md` requires documentation to use synthetic rows rather than real
+demo rows. That rule addresses *rows*; a per-code frequency is an *aggregate*, and
+the document is **silent** on aggregates rather than permitting them. An ICD or
+NDC code is a public coding standard and carries nothing from the demo; "this code
+occurs 12 times in these 100 patients" is demo-derived. So the codes are published
+and the frequencies are not. The aggregate coverage rates *are* published — they
+are the measurement itself and are summary statistics over the whole table, not an
+extract from it.
 
 Writes `docs/mapping-coverage.md` and `manifests/mapping-coverage.json`.
 """
@@ -75,9 +85,11 @@ def measure(db: str, schema: str, domain: str, cte: str, vocabs: tuple[str, ...]
         ORDER BY n_rows DESC, source_code
         LIMIT {TOP_N};
     """)
+    # Ordered by row count (the query does the sorting); the count itself is not
+    # carried into the published artifact. See the licensing note in the docstring.
     rows = [
-        {"source_code": c, "source_vocabulary_id": v, "n_rows": int(n)}
-        for c, v, n in unmapped
+        {"source_code": c, "source_vocabulary_id": v}
+        for c, v, _n in unmapped
     ]
     cov = mapping.Coverage(
         domain=domain, source=source, vocabulary_ids=vocabs,
@@ -111,6 +123,12 @@ def main() -> None:
         "vocabulary_versions": vcfg["key_versions"],
         "cpt4_reconstituted": vcfg["cpt4_reconstituted"],
         "denominator": "codes used in the source data, never dictionary size",
+        "unmapped_row_counts_withheld": (
+            "ODbL: docs/licensing.md requires synthetic rather than real demo rows in "
+            "documentation. Codes are public coding standards; per-code frequencies are "
+            "demo-derived, so the listings are ordered by frequency without publishing "
+            "it. Decision 2026-07-30."
+        ),
         "v1_domains_mapped_from_a_source_code": [c.domain for c in results],
         "v1_domains_needing_no_source_vocabulary": [
             "person", "observation_period", "visit_occurrence", "death",
@@ -180,16 +198,23 @@ def main() -> None:
         "",
         "## Unmapped codes, named individually",
         "",
-        f"Worst {TOP_N} per domain by row count. A residual you can name is evidence; a",
-        "residual you summarise is not.",
+        f"Worst {TOP_N} per domain, **ordered by row count with the counts withheld**.",
+        "A residual you can name is evidence; a residual you summarise is not — so the",
+        "codes are named. The frequencies are not published: the demo is ODbL, and while",
+        "an ICD or NDC code is a public coding standard carrying nothing from the demo,",
+        "\"this code occurs N times in these 100 patients\" is demo-derived. See",
+        "`docs/licensing.md`; that document addresses *rows* and is silent on aggregates,",
+        "and silence is not permission. The aggregate coverage rates above *are*",
+        "published — they are the measurement itself, summary statistics over the whole",
+        "table rather than an extract from it.",
     ]
     for c in results:
-        lines += ["", f"### `{c.domain}`", "", "| code | vocabulary | rows |", "|---|---|---:|"]
+        lines += ["", f"### `{c.domain}`", "", "| code | vocabulary |", "|---|---|"]
         if not c.unmapped_top:
-            lines.append("| _none_ | | |")
+            lines.append("| _none_ | |")
         else:
             lines += [
-                f"| `{u['source_code']}` | {u['source_vocabulary_id']} | {u['n_rows']:,} |"
+                f"| `{u['source_code']}` | {u['source_vocabulary_id']} |"
                 for u in c.unmapped_top
             ]
     (ROOT / "docs" / "mapping-coverage.md").write_text("\n".join(lines) + "\n")
