@@ -20,9 +20,10 @@ Once approved, sign in and take the **API key** from **https://uts.nlm.nih.gov/u
 > **The v1 domains do not need this key — deselect CPT-4 and skip §3 entirely.**
 > Added 2026-07-30, derived from the demo data rather than assumed. CPT-4 and
 > HCPCS reach the CDM only through `procedure_occurrence`, and that domain is
-> **not** in Now #3's v1 set (`person`, `observation_period`, `visit_occurrence`,
-> `condition_occurrence`, `drug_exposure`, `measurement`, `death`). The demo's
-> `hosp/hcpcsevents` holds **61 rows** in total.
+> **not** in Now #3's v1 set — six domains as of 2026-07-30: `person`,
+> `observation_period`, `visit_occurrence`, `condition_occurrence`,
+> `drug_exposure`, `death`. (`measurement` was deferred to `Next` the same day;
+> see §2.) The demo's `hosp/hcpcsevents` holds **61 rows** in total.
 >
 > This matters because §3 is the single longest step in this document — multiple
 > hours, restart-prone — and it buys nothing for v1. Keep the licence (it is
@@ -44,7 +45,7 @@ Once approved, sign in and take the **API key** from **https://uts.nlm.nih.gov/u
    | `RxNorm` | Standard target for drugs. Required. | ✅ |
    | `RxNorm Extension` | Non-US / unmapped drug products the base RxNorm misses | ✅ |
    | `NDC` | `prescriptions.ndc` populated on **15,456/18,087 rows (85.5%)**, 1,250 distinct | ✅ |
-   | `LOINC` | Standard target for labs — **but see the blocker note below** | ⚠️ |
+   | `LOINC` | Standard target for labs. **Unused by v1** — `measurement` deferred 2026-07-30 — but keep it selected so the domain can be picked up without a second round trip | ⏸ |
    | `Domain`, `Concept Class`, `Relationship`, `Vocabulary` | CDM-required metadata sets | ✅ |
    | `Gender`, `Race`, `Ethnicity` | `person` demographics | ✅ |
    | `Visit`, `Visit Type` | `visit_occurrence` | ✅ |
@@ -56,8 +57,16 @@ Once approved, sign in and take the **API key** from **https://uts.nlm.nih.gov/u
    removes the licensed-vocabulary step **and** the multi-hour §3 reconstitution
    from the critical path. Add them back when `procedure_occurrence` is built.
 
-   > **⚠️ `measurement` cannot be mapped from a source code — decision required
-   > before this domain is built.** Found 2026-07-30 by reading the data.
+   > **✅ RESOLVED 2026-07-30 — `measurement` deferred to `Next`; v1 closes on six
+   > domains.** Decided by MF; the reasoning is kept because it is the useful part.
+   > Neither of the two alternatives was taken: not the reference's curated
+   > crosswalk (it satisfies the letter of the no-string-matching criterion while
+   > defeating its purpose, and imports 1,401 uninspected mapping decisions), and
+   > not shipping labs at ~0% coverage (technically honest, practically
+   > misleading — a domain in scope at 0% reads as an oversight, where a domain
+   > deliberately out of scope reads as a decision).
+   >
+   > **The finding.** Found 2026-07-30 by reading the data.
    > MIMIC-IV v2.2's `hosp/d_labitems` has exactly four columns —
    > `itemid, label, fluid, category` — and **no `loinc_code`**. Confirmed against
    > the committed spec `config/schema/mimic-2.2.yaml`, not just the raw file.
@@ -79,7 +88,11 @@ Once approved, sign in and take the **API key** from **https://uts.nlm.nih.gov/u
    > human, offline. But it is exactly the custom-concept minting that
    > `docs/reference-etl.md` §4 records this project as declining, and that
    > document already flags adopting it as *"a Now #3 question"* requiring
-   > coverage to be restated. **Raised, not decided** — see the plan.
+   > coverage to be restated.
+   >
+   > **The README must say why labs are absent** — same treatment this project
+   > already gives its missing serving surface, so it reads as a decision rather
+   > than an omission.
 4. For licensed vocabularies, click the **key symbol** and supply proof of an active licence.
 5. Submit. The download link arrives **by email within hours**. The zip is roughly **30–250 MB** depending on selection.
 
