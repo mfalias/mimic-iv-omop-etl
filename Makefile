@@ -75,9 +75,20 @@ achilles:
 test:
 	$(PY) -m pytest
 
+## Re-derive the test count into manifests/test-count.json. Run after adding or
+## removing a test; tests/test_claim_discipline.py fails until it is current.
+## A test count is machine-readable, so it gets an artifact rather than a
+## hand-typed number — see that test's docstring for the three facts that
+## earned this guard.
+test-count:
+	$(PY) scripts/update_test_count.py
+
+## scripts/ added 2026-08-03. It was outside the gate for the repo's whole
+## history, so three scripts were reported clean by a check that never read
+## them. mypy still covers src only.
 lint:
-	.venv/bin/ruff check src tests
-	.venv/bin/ruff format --check src tests
+	.venv/bin/ruff check src tests scripts
+	.venv/bin/ruff format --check src tests scripts
 
 typecheck:
 	.venv/bin/mypy src

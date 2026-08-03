@@ -73,9 +73,7 @@ def main() -> None:
             r["vocabulary_id"]: (r["vocabulary_version"] or "")
             for r in csv.DictReader(fh, delimiter="\t")
         }
-    mismatched = {
-        k: (v, got.get(k)) for k, v in vcfg["key_versions"].items() if got.get(k) != v
-    }
+    mismatched = {k: (v, got.get(k)) for k, v in vcfg["key_versions"].items() if got.get(k) != v}
     if mismatched:
         for k, (want, have) in mismatched.items():
             print(f"  {k}: config {want!r} != files {have!r}", file=sys.stderr)

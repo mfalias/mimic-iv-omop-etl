@@ -29,19 +29,39 @@ MODULE_PATH = Path(mapping.__file__)
 # operators that are string matching by another route — a LIKE against a concept
 # name is exactly the thing this criterion forbids, just pushed into the database.
 FORBIDDEN_CALLS = {
-    "get_close_matches",      # difflib
-    "SequenceMatcher",        # difflib
+    "get_close_matches",  # difflib
+    "SequenceMatcher",  # difflib
     # rapidfuzz / fuzzywuzzy
-    "ratio", "partial_ratio", "token_sort_ratio", "token_set_ratio",
-    "extractOne", "extract",
-    "levenshtein", "jaro", "jaro_winkler", "damerau_levenshtein",
-    "soundex", "metaphone", "nysiis",
+    "ratio",
+    "partial_ratio",
+    "token_sort_ratio",
+    "token_set_ratio",
+    "extractOne",
+    "extract",
+    "levenshtein",
+    "jaro",
+    "jaro_winkler",
+    "damerau_levenshtein",
+    "soundex",
+    "metaphone",
+    "nysiis",
 }
 FORBIDDEN_IMPORTS = {
-    "difflib", "rapidfuzz", "fuzzywuzzy", "Levenshtein", "jellyfish", "textdistance",
+    "difflib",
+    "rapidfuzz",
+    "fuzzywuzzy",
+    "Levenshtein",
+    "jellyfish",
+    "textdistance",
 }
 FORBIDDEN_SQL = (
-    "similarity(", "levenshtein(", "soundex(", "difference(", "% ", " like ", " ilike ",
+    "similarity(",
+    "levenshtein(",
+    "soundex(",
+    "difference(",
+    "% ",
+    " like ",
+    " ilike ",
 )
 
 
@@ -122,9 +142,13 @@ def test_icd_version_resolves_per_row_not_per_table():
 
 def test_coverage_denominator_is_codes_used():
     cov = mapping.Coverage(
-        domain="condition_occurrence", source="mimiciv.diagnoses_icd",
+        domain="condition_occurrence",
+        source="mimiciv.diagnoses_icd",
         vocabulary_ids=("ICD9CM", "ICD10CM"),
-        rows_total=4506, rows_mapped=4000, codes_total=1474, codes_mapped=1300,
+        rows_total=4506,
+        rows_mapped=4000,
+        codes_total=1474,
+        codes_mapped=1300,
     )
     d = cov.to_dict()
     assert d["denominator"] == "codes used in the source data, never dictionary size"

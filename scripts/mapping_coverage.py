@@ -42,14 +42,13 @@ TOP_N = 15
 
 
 def q(db: str, sql: str) -> list[list[str]]:
-    r = subprocess.run(
-        ["psql", "-d", db, "-Atc", sql], capture_output=True, text=True, check=True
-    )
+    r = subprocess.run(["psql", "-d", db, "-Atc", sql], capture_output=True, text=True, check=True)
     return [ln.split("|") for ln in r.stdout.strip().splitlines() if ln]
 
 
-def measure(db: str, schema: str, domain: str, cte: str, vocabs: tuple[str, ...],
-            source: str) -> tuple[mapping.Coverage, list[dict]]:
+def measure(
+    db: str, schema: str, domain: str, cte: str, vocabs: tuple[str, ...], source: str
+) -> tuple[mapping.Coverage, list[dict]]:
     base = cte + mapping.maps_to_sql(cdm_schema=schema)
     # Collapse the join fan-out BEFORE aggregating. A source code may legitimately
     # have more than one "Maps to" target (a combination drug maps to each of its
@@ -58,7 +57,9 @@ def measure(db: str, schema: str, domain: str, cte: str, vocabs: tuple[str, ...]
     # 2026-07-30: condition_occurrence reported 4,764 rows against a table holding
     # 4,506. Same family as the dictionary-vs-codes-used denominator error the plan
     # already warns about — a rate whose denominator is not the thing it claims.
-    agg = q(db, f"""
+    agg = q(
+        db,
+        f"""
         WITH m AS ({base}),
         per_code AS (
             SELECT source_code,
@@ -72,8 +73,11 @@ def measure(db: str, schema: str, domain: str, cte: str, vocabs: tuple[str, ...]
                COUNT(*),
                COUNT(*) FILTER (WHERE mapped)
         FROM per_code;
-    """)[0]
-    unmapped = q(db, f"""
+    """,
+    )[0]
+    unmapped = q(
+        db,
+        f"""
         WITH m AS ({base}),
         per_code AS (
             SELECT source_code, source_vocabulary_id, MAX(n_rows) AS n_rows,
@@ -84,17 +88,19 @@ def measure(db: str, schema: str, domain: str, cte: str, vocabs: tuple[str, ...]
         FROM per_code WHERE NOT mapped
         ORDER BY n_rows DESC, source_code
         LIMIT {TOP_N};
-    """)
+    """,
+    )
     # Ordered by row count (the query does the sorting); the count itself is not
     # carried into the published artifact. See the licensing note in the docstring.
-    rows = [
-        {"source_code": c, "source_vocabulary_id": v}
-        for c, v, _n in unmapped
-    ]
+    rows = [{"source_code": c, "source_vocabulary_id": v} for c, v, _n in unmapped]
     cov = mapping.Coverage(
-        domain=domain, source=source, vocabulary_ids=vocabs,
-        rows_total=int(agg[0]), rows_mapped=int(agg[1]),
-        codes_total=int(agg[2]), codes_mapped=int(agg[3]),
+        domain=domain,
+        source=source,
+        vocabulary_ids=vocabs,
+        rows_total=int(agg[0]),
+        rows_mapped=int(agg[1]),
+        codes_total=int(agg[2]),
+        codes_mapped=int(agg[3]),
         unmapped_top=tuple(rows),
     )
     return cov, rows
@@ -107,16 +113,21 @@ def main() -> None:
 
     results = []
     for domain, cte, vocabs, source in [
-        ("condition_occurrence", mapping.condition_source_cte(),
-         ("ICD9CM", "ICD10CM"), "mimiciv.diagnoses_icd.icd_code"),
-        ("drug_exposure", mapping.drug_source_cte(),
-         ("NDC",), "mimiciv.prescriptions.ndc"),
+        (
+            "condition_occurrence",
+            mapping.condition_source_cte(),
+            ("ICD9CM", "ICD10CM"),
+            "mimiciv.diagnoses_icd.icd_code",
+        ),
+        ("drug_exposure", mapping.drug_source_cte(), ("NDC",), "mimiciv.prescriptions.ndc"),
     ]:
         cov, _ = measure(db, schema, domain, cte, vocabs, source)
         results.append(cov)
-        print(f"{domain:24s} rows {cov.rows_mapped:>7,}/{cov.rows_total:<7,} "
-              f"= {cov.row_rate:.4f}   codes {cov.codes_mapped:>5,}/{cov.codes_total:<5,} "
-              f"= {cov.code_rate:.4f}")
+        print(
+            f"{domain:24s} rows {cov.rows_mapped:>7,}/{cov.rows_total:<7,} "
+            f"= {cov.row_rate:.4f}   codes {cov.codes_mapped:>5,}/{cov.codes_total:<5,} "
+            f"= {cov.code_rate:.4f}"
+        )
 
     payload = {
         "athena_downloaded": vcfg["athena_downloaded"],
@@ -131,7 +142,10 @@ def main() -> None:
         ),
         "v1_domains_mapped_from_a_source_code": [c.domain for c in results],
         "v1_domains_needing_no_source_vocabulary": [
-            "person", "observation_period", "visit_occurrence", "death",
+            "person",
+            "observation_period",
+            "visit_occurrence",
+            "death",
         ],
         "measurement": (
             "deferred to Next 2026-07-30 — MIMIC-IV v2.2 d_labitems carries no "
@@ -140,9 +154,7 @@ def main() -> None:
         ),
         "coverage": [c.to_dict() for c in results],
     }
-    (ROOT / "manifests" / "mapping-coverage.json").write_text(
-        json.dumps(payload, indent=2) + "\n"
-    )
+    (ROOT / "manifests" / "mapping-coverage.json").write_text(json.dumps(payload, indent=2) + "\n")
 
     lines = [
         "# Concept-mapping coverage",
@@ -165,7 +177,10 @@ def main() -> None:
         "",
         "## Coverage by domain",
         "",
-        "| domain | source | vocabularies | rows mapped | row coverage | codes mapped | code coverage |",
+        # Implicit concatenation only — the rendered string must stay byte-identical
+        # to what generated the committed docs/mapping-coverage.md.
+        "| domain | source | vocabularies | rows mapped | row coverage "
+        "| codes mapped | code coverage |",
         "|---|---|---|---:|---:|---:|---:|",
     ]
     for c in results:
@@ -202,7 +217,7 @@ def main() -> None:
         "A residual you can name is evidence; a residual you summarise is not — so the",
         "codes are named. The frequencies are not published: the demo is ODbL, and while",
         "an ICD or NDC code is a public coding standard carrying nothing from the demo,",
-        "\"this code occurs N times in these 100 patients\" is demo-derived. See",
+        '"this code occurs N times in these 100 patients" is demo-derived. See',
         "`docs/licensing.md`; that document addresses *rows* and is silent on aggregates,",
         "and silence is not permission. The aggregate coverage rates above *are*",
         "published — they are the measurement itself, summary statistics over the whole",
@@ -214,8 +229,7 @@ def main() -> None:
             lines.append("| _none_ | |")
         else:
             lines += [
-                f"| `{u['source_code']}` | {u['source_vocabulary_id']} |"
-                for u in c.unmapped_top
+                f"| `{u['source_code']}` | {u['source_vocabulary_id']} |" for u in c.unmapped_top
             ]
     (ROOT / "docs" / "mapping-coverage.md").write_text("\n".join(lines) + "\n")
     print("wrote docs/mapping-coverage.md and manifests/mapping-coverage.json")
