@@ -1,5 +1,5 @@
 {
-  "tests": 92,
+  "tests": 99,
   "per_file": {
     "tests/test_cdm_ddl.py": 16,
     "tests/test_cdm_source.py": 6,
@@ -10,7 +10,8 @@
     "tests/test_dqd_results.py": 10,
     "tests/test_fetch.py": 9,
     "tests/test_load.py": 8,
-    "tests/test_mapping_discipline.py": 13
+    "tests/test_mapping_discipline.py": 13,
+    "tests/test_preflight.py": 7
   },
   "generated_by": "make test-count",
   "asserted_by": "tests/test_claim_discipline.py",

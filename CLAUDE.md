@@ -8,7 +8,11 @@ MIMIC-IV → OMOP CDM 5.4 ETL. The deliverable is **the pipeline and the data mo
 - **Verification method belongs inside the criterion.** "The mapping is correct" is not a criterion. "DQD result JSON committed, every failure named in `docs/dqd-failures.md`" is.
 - **Verify, don't recall.** Read the file, run the check. This repo exists because assumptions about clinical data are expensive.
 - **Surgical changes.** Touch only what the task requires.
-- Commit only when asked; don't push unless told. **No trailers by standing rule** — neither a co-author nor a session link is added automatically.
+- Commit only when asked. ~~Don't push unless told.~~ **Push rule changed 2026-08-03** (decision in the vault; old wording struck, not deleted, on the `text-to-sql-eval-harness` precedent of 2026-07-31):
+  - **A closed Now-milestone criterion pushes automatically** — `make check` green *and* the verdict recorded in a committed artifact. No one needs to be asked.
+  - **WIP commits are held and batched.** Scaffolding, half-built modules, anything whose criterion is still open.
+  - **`make preflight` runs before every push, and a non-zero exit blocks it.** This is the actual safety gate, not the human pause. It became a script on the same day for exactly that reason: while someone had to be asked, the asking *was* the gate — the pre-flight had run **twice in the repo's life**, and not on the 2026-07-31 push. Removing the pause without automating the check would have left no gate at all.
+- **No trailers by standing rule** — neither a co-author nor a session link is added automatically.
 - Run through the venv with the src path: `.venv/bin/python -m …`, tests with `.venv/bin/python -m pytest -q`.
 - **Model choice.** Opus for mapping decisions, the three guards, licensing-adjacent docs, and any conformance criterion. Sonnet for loader plumbing, config wiring, and tests with a stated expected row count. If work surfaces a decision mid-task, stop and raise it rather than deciding it on whichever model is loaded.
 

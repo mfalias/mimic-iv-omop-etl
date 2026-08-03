@@ -83,6 +83,14 @@ test:
 test-count:
 	$(PY) scripts/update_test_count.py
 
+## Leak pre-flight over the WHOLE history — data/vocab/review paths ever tracked,
+## absolute paths, secret-shaped strings, and the ignore rules still being in
+## place. Run before every push; the auto-push rule in CLAUDE.md depends on it.
+## Became a script on 2026-08-03 when push stopped requiring a human to be asked:
+## while someone had to be asked, the asking was the gate.
+preflight:
+	$(PY) scripts/preflight.py
+
 ## scripts/ added 2026-08-03. It was outside the gate for the repo's whole
 ## history, so three scripts were reported clean by a check that never read
 ## them. mypy still covers src only.
