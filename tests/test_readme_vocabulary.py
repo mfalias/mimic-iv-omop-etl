@@ -4,7 +4,7 @@ Companion to `test_claim_discipline.py`, and the same shape: a claim written in
 prose is checked against the machine-readable value it duplicates.
 
 **Why this one exists.** The README gained a six-row vocabulary version table on
-2026-08-04, hand-transcribed from `config.vocabulary.key_versions`. That made it a
+2026-08-03, hand-transcribed from `config.vocabulary.key_versions`. That made it a
 *third* copy of the same data. The existing version gate asserts the second copy
 against the first — `config.yaml` against `VOCABULARY.csv`, before any row loads —
 but nothing watched the third, and hand-typed copies of machine-readable data are
