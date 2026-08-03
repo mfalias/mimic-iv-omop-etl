@@ -1,0 +1,725 @@
+{
+  "criterion": "50 mapped rows hand-checked against their source records, zero mismatches",
+  "what_this_verifies": "mapping correctness \u2014 that a source code resolves to the right standard concept. NOT ETL row-level correctness: nothing is loaded, and no source row has been checked against a target row.",
+  "verdict": {
+    "result": "0 mismatches",
+    "criterion_met": true,
+    "reviewed_by": "MF",
+    "date": "2026-08-03",
+    "lines_reviewed": 52,
+    "codes_reviewed": 50,
+    "independence": "every case raised was resolved by an independent Athena 'Maps to' lookup, checked against the vocabulary rather than against this manifest",
+    "findings": "two fidelity notes, neither a mismatch \u2014 see docs/hand-check.md. (1) seven source codes across ICD9CM and ICD10CM collapse onto two generic targets, 1340204 and 438046. (2) 715.35/715.36 share generic target 72990 but each retains a site-specific target (444206, 4324765), so site is preserved.",
+    "adversarial_result": "0 mismatches; findings diagnostic only, not counted toward the 50"
+  },
+  "sampling": {
+    "design": "row-weighted without replacement (Efraimidis-Spirakis), 25 per path",
+    "seed": 20260803,
+    "seed_fixed_before_draw": true,
+    "sample_unit": "distinct mapped source code",
+    "sample_size_codes": 50,
+    "multi_target_handling": "every standard target of a sampled code is checked",
+    "frame_size_mapped_codes": {
+      "condition_occurrence": 1451,
+      "drug_exposure": 1228
+    }
+  },
+  "adversarial_set": {
+    "counted_toward_the_50": false,
+    "purpose": "diagnostic only \u2014 four branches the row-weighted draw under-samples by construction, since canonicalisation misfires concentrate in rare codes",
+    "categories": [
+      "icd9_e_code",
+      "icd10_7char",
+      "multi_target",
+      "cross_domain"
+    ],
+    "per_category_cap": 8
+  },
+  "fields_withheld": {
+    "target_concept_name": "Athena vocabulary content \u2014 redistribution terms, never committed",
+    "row_frequency": "demo-derived aggregate \u2014 ODbL, decision 2026-07-30"
+  },
+  "sample": [
+    {
+      "path": "condition_occurrence",
+      "source_code": "B37.0",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 29735,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "E03.9",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 140673,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "E11.42",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 201826,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "E11.42",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 37017432,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "F32.9",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 4152280,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "I50.23",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 319835,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "I50.23",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 40480602,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "I95.9",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 317002,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "N17.9",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 197320,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "N18.3",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 443597,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "R16.1",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 200527,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "Z79.4",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 46272451,
+      "target_domain_id": "Observation"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "Z85.46",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 1340204,
+      "target_domain_id": "Observation"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "Z86.718",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 1340204,
+      "target_domain_id": "Observation"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "Z95.5",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 1340204,
+      "target_domain_id": "Observation"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "196.2",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 4131422,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "276.1",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 435515,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "276.52",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 37311319,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "345.3",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 373748,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "401.9",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 320128,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "424.0",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 319843,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "428.23",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 40480602,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "456.1",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 24966,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "458.29",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 443447,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "627.3",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 201078,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "958.4",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 201478,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "condition_occurrence",
+      "source_code": "V62.84",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 4273391,
+      "target_domain_id": "Condition"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "00075062280",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 40160992,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "00088222033",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 19071700,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "00245004101",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 19049686,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "00338004904",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 40220357,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "00338080304",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 19123359,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "00338355248",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 40221350,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "00409672923",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 46275282,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "00409672924",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 46275280,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "00487950101",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 19123989,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "00536478701",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 21027865,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "00603155404",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 1593611,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "00641036725",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 19076145,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "00904053061",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 21125875,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "00904198261",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 1127433,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "00904516561",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 938330,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "00904642661",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 715940,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "32909071503",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 43258045,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "43825010201",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 40229093,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "49884078253",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 778478,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "50474059540",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 711586,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "51079000220",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 1127433,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "63323026929",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 40220394,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "63323037701",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 19079139,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "63323064907",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 40240992,
+      "target_domain_id": "Drug"
+    },
+    {
+      "path": "drug_exposure",
+      "source_code": "68084006901",
+      "source_vocabulary_id": "NDC",
+      "target_concept_id": 1797515,
+      "target_domain_id": "Drug"
+    }
+  ],
+  "adversarial": [
+    {
+      "category": "icd9_e_code",
+      "source_code": "E849.7",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 440279,
+      "target_domain_id": "Observation"
+    },
+    {
+      "category": "icd9_e_code",
+      "source_code": "E865.4",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 433933,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "icd9_e_code",
+      "source_code": "E865.4",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 436581,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "icd9_e_code",
+      "source_code": "E870.0",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 434547,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "icd9_e_code",
+      "source_code": "E870.0",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 438046,
+      "target_domain_id": "Observation"
+    },
+    {
+      "category": "icd9_e_code",
+      "source_code": "E876.8",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 438046,
+      "target_domain_id": "Observation"
+    },
+    {
+      "category": "icd9_e_code",
+      "source_code": "E878.8",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 434814,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "icd9_e_code",
+      "source_code": "E888.9",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 436583,
+      "target_domain_id": "Observation"
+    },
+    {
+      "category": "icd9_e_code",
+      "source_code": "E934.7",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 443548,
+      "target_domain_id": "Observation"
+    },
+    {
+      "category": "icd9_e_code",
+      "source_code": "E935.2",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 432789,
+      "target_domain_id": "Observation"
+    },
+    {
+      "category": "icd10_7char",
+      "source_code": "M80.08XA",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 45757320,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "icd10_7char",
+      "source_code": "S06.5X7A",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 372448,
+      "target_domain_id": "Observation"
+    },
+    {
+      "category": "icd10_7char",
+      "source_code": "S06.5X7A",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 4017107,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "icd10_7char",
+      "source_code": "S06.5X7A",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 4306655,
+      "target_domain_id": "Observation"
+    },
+    {
+      "category": "icd10_7char",
+      "source_code": "S36.892A",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 195977,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "icd10_7char",
+      "source_code": "S36.892A",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 4169252,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "icd10_7char",
+      "source_code": "S49.92XA",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 44783028,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "icd10_7char",
+      "source_code": "S80.11XA",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 77734,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "icd10_7char",
+      "source_code": "T43.505S",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 4180771,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "icd10_7char",
+      "source_code": "T50.1X5A",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 4162908,
+      "target_domain_id": "Observation"
+    },
+    {
+      "category": "icd10_7char",
+      "source_code": "T80.89XA",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 444199,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "multi_target",
+      "source_code": "294.11",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 374888,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "multi_target",
+      "source_code": "294.11",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 43530666,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "multi_target",
+      "source_code": "715.35",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 72990,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "multi_target",
+      "source_code": "715.35",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 444206,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "multi_target",
+      "source_code": "715.36",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 72990,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "multi_target",
+      "source_code": "715.36",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 4324765,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "multi_target",
+      "source_code": "E11.42",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 201826,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "multi_target",
+      "source_code": "E11.42",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 37017432,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "multi_target",
+      "source_code": "E11.8",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 201826,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "multi_target",
+      "source_code": "E11.8",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 442793,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "multi_target",
+      "source_code": "I50.42",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 319835,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "multi_target",
+      "source_code": "I50.42",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 44782719,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "multi_target",
+      "source_code": "J69.0",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 4110180,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "multi_target",
+      "source_code": "J69.0",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 4112839,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "multi_target",
+      "source_code": "K70.31",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 196463,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "multi_target",
+      "source_code": "K70.31",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 46269816,
+      "target_domain_id": "Condition"
+    },
+    {
+      "category": "cross_domain",
+      "source_code": "R26.81",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 4092743,
+      "target_domain_id": "Observation"
+    },
+    {
+      "category": "cross_domain",
+      "source_code": "R63.8",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 4022569,
+      "target_domain_id": "Observation"
+    },
+    {
+      "category": "cross_domain",
+      "source_code": "V04.81",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 44784283,
+      "target_domain_id": "Observation"
+    },
+    {
+      "category": "cross_domain",
+      "source_code": "V10.05",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 1340204,
+      "target_domain_id": "Observation"
+    },
+    {
+      "category": "cross_domain",
+      "source_code": "V15.52",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 1340204,
+      "target_domain_id": "Observation"
+    },
+    {
+      "category": "cross_domain",
+      "source_code": "V58.11",
+      "source_vocabulary_id": "ICD9CM",
+      "target_concept_id": 4181511,
+      "target_domain_id": "Procedure"
+    },
+    {
+      "category": "cross_domain",
+      "source_code": "Z91.14",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 4305297,
+      "target_domain_id": "Observation"
+    },
+    {
+      "category": "cross_domain",
+      "source_code": "Z99.2",
+      "source_vocabulary_id": "ICD10CM",
+      "target_concept_id": 4019967,
+      "target_domain_id": "Observation"
+    }
+  ]
+}

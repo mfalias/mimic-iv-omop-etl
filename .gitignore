@@ -24,6 +24,13 @@ __pycache__/
 dist/
 build/
 
+# Hand-check review sheets — NEVER tracked. These carry target_concept_name,
+# which is Athena vocabulary content and falls under the same redistribution
+# terms that keep vocab/ untracked. A different licence from the ODbL boundary
+# above, and it binds independently. The committed artifact is
+# manifests/hand-check-sample.json, which carries concept ids only.
+review/
+
 # Local config with credentials
 config/local.yaml
 .env
