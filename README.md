@@ -31,6 +31,43 @@ make check     # lint, typecheck, tests
 
 The staging schema is **typed from the spec, not `TEXT`-everywhere**, and `NOT NULL` is carried through. Both are inferred from 100 patients and may not hold at full scale; a load that aborts naming a column is the intended way to discover that. The fix at that point is regenerating the spec from the real release, not widening the staging types.
 
+## The OHDSI vocabulary
+
+Source codes are mapped to OMOP standard concepts through the Athena vocabulary's `concept_relationship` `"Maps to"` edges, and through nothing else — no string matching anywhere in the mapping path, enforced by a test rather than by convention. Download the vocabulary from [athena.ohdsi.org](https://athena.ohdsi.org) (free account), unzip it into `vocab/`, then:
+
+```bash
+.venv/bin/python scripts/load_vocabulary.py    # idempotent; each table is truncated before its load
+```
+
+**The load is version-gated.** `VOCABULARY.csv` is read and asserted against `config.vocabulary.key_versions` *before a single row is inserted*, so the versions recorded here cannot drift from the files actually on disk — a mismatch aborts the load naming the vocabulary. This is what makes the table below a fact about the build rather than a note someone remembered to update.
+
+**Athena download: 2026-07-30.**
+
+| vocabulary | version |
+|---|---|
+| `SNOMED` | 2025-02-01 SNOMED CT International Edition; 2025-03-01 SNOMED CT US Edition; 2025-04-09 SNOMED CT UK Edition |
+| `ICD9CM` | ICD9CM v32 master descriptions |
+| `ICD10CM` | ICD10CM FY2026 code descriptions |
+| `RxNorm` | RxNorm 20260105 |
+| `NDC` | NDC 20260222 |
+| `LOINC` | LOINC 2.80 |
+
+### Vocabulary files are never committed
+
+`vocab/` is gitignored, and **no vocabulary file appears in any commit in this repository's history.** Athena's redistribution terms cover vocabulary content — including concept names — and this is a **separate licence from the ODbL terms on the demo data** described under [Licensing](#licensing); the two bind independently. `make preflight` enforces it across the whole history rather than the working tree, and blocks any push that would violate it. You download your own copy; the versions above are what a reproduction has to match.
+
+### CPT-4 needs a personal UMLS licence — and v1 does not need CPT-4
+
+CPT-4 is in Athena's *default* selection, so skipping it takes a deliberate deselection. Its descriptions ship empty and are reconstituted locally by a `cpt4.jar` run against the UMLS API, which requires a **personal UMLS licence** (issued to individuals rather than organisations, reviewed in up to three business days) and takes hours, with restarts common.
+
+**None of that is on the critical path here.** CPT-4 reaches the CDM only through `procedure_occurrence`, which is not a v1 domain — so the pick list deliberately **deselects `CPT4`**, and `config.vocabulary.cpt4_reconstituted` records `false`. Deselect it and you skip both the licence and the multi-hour step; select it and you must do both. Full pick list and steps in [`docs/vocabulary-setup.md`](docs/vocabulary-setup.md).
+
+### Laboratory results are not mapped in v1
+
+MIMIC-IV v2.2's `hosp/d_labitems` has four columns — `itemid`, `label`, `fluid`, `category` — and **no `loinc_code`**. Labs therefore carry no source code to join through `"Maps to"`; the only signal is free text. Mapping them would need either a curated label→LOINC crosswalk, which means minting custom concepts this project declines to mint (reasoning in [`docs/reference-etl.md`](docs/reference-etl.md)), or string matching, which the mapping path forbids and a test enforces.
+
+So `measurement` is **deferred rather than attempted and failed** — a domain shipped at near-zero coverage under a "no string matching" banner would be technically honest and practically misleading. `LOINC` is in the download above so the domain can be picked up later without a second round trip.
+
 ## Swapping in full MIMIC-IV
 
 Everything version- and location-specific lives in `config/config.yaml`. **No path literal, version literal, or URL appears anywhere under `src/`.**
@@ -52,6 +89,13 @@ Full MIMIC-IV requires [PhysioNet credentialing](https://physionet.org/settings/
 
 - **[OHDSI/MIMIC](https://github.com/OHDSI/MIMIC)** is the reference ETL, and this project works *against* it rather than *from* it. It is **actively maintained** (last commit on `main` 2025-10-20, checked 2026-07-27) and targets **CDM 5.3.1** on **BigQuery** with Python orchestration. The divergence here is therefore about what it targets, not about its currency: CDM 5.4 on local Postgres, so that a stranger can run the whole thing without a cloud account. Its concept-mapping decisions are the valuable part and are credited where adopted; its stack is not. Divergences — including what this project gives up by diverging — are documented in [`docs/reference-etl.md`](docs/reference-etl.md).
 - **[healthylaife/MIMIC-IV-Data-Pipeline](https://github.com/healthylaife/MIMIC-IV-Data-Pipeline)** is *not* an OMOP pipeline, despite superficial similarity — it is an ML feature-extraction and cohort-building framework producing model-ready datasets, not a common data model. Different deliverable entirely.
+
+## Deliberately out of scope
+
+Stated so these read as decisions rather than omissions:
+
+- **No serving surface.** No FastAPI app, no container endpoint, no inference API. The deliverable is the pipeline and the data model; a containerised endpoint is evidenced separately in [unet-segmentation](https://github.com/mfalias/unet-segmentation).
+- **No laboratory results in v1** — `measurement` is deferred, for the reason given [above](#laboratory-results-are-not-mapped-in-v1). Not an oversight and not a failed attempt.
 
 ## Licensing
 
