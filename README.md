@@ -60,13 +60,19 @@ Source codes are mapped to OMOP standard concepts through the Athena vocabulary'
 
 CPT-4 is in Athena's *default* selection, so skipping it takes a deliberate deselection. Its descriptions ship empty and are reconstituted locally by a `cpt4.jar` run against the UMLS API, which requires a **personal UMLS licence** (issued to individuals rather than organisations, reviewed in up to three business days) and takes hours, with restarts common.
 
-**None of that is on the critical path here.** CPT-4 reaches the CDM only through `procedure_occurrence`, which is not a v1 domain — so the pick list deliberately **deselects `CPT4`**, and `config.vocabulary.cpt4_reconstituted` records `false`. Deselect it and you skip both the licence and the multi-hour step; select it and you must do both. Full pick list and steps in [`docs/vocabulary-setup.md`](docs/vocabulary-setup.md).
+**None of that is on the critical path here** — though the reason is narrower than it was before 2026-08-04, when `procedure_occurrence` entered v1. CPT-4 and HCPCS reach the CDM only through **`hosp/hcpcsevents`** (61 rows in the demo), and **that table is not a v1 source**. The `procedure_occurrence` rows v1 does write arrive by domain routing from **ICD diagnosis codes**, which need no CPT-4. So the pick list still deliberately **deselects `CPT4`**, and `config.vocabulary.cpt4_reconstituted` records `false`. Deselect it and you skip both the licence and the multi-hour step; select it and you must do both. Full pick list and steps in [`docs/vocabulary-setup.md`](docs/vocabulary-setup.md).
 
 ### Laboratory results are not mapped in v1
 
 MIMIC-IV v2.2's `hosp/d_labitems` has four columns — `itemid`, `label`, `fluid`, `category` — and **no `loinc_code`**. Labs therefore carry no source code to join through `"Maps to"`; the only signal is free text. Mapping them would need either a curated label→LOINC crosswalk, which means minting custom concepts this project declines to mint (reasoning in [`docs/reference-etl.md`](docs/reference-etl.md)), or string matching, which the mapping path forbids and a test enforces.
 
-So `measurement` is **deferred rather than attempted and failed** — a domain shipped at near-zero coverage under a "no string matching" banner would be technically honest and practically misleading. `LOINC` is in the download above so the domain can be picked up later without a second round trip.
+So **lab mapping is deferred rather than attempted and failed** — a domain shipped at near-zero coverage under a "no string matching" banner would be technically honest and practically misleading. `LOINC` is in the download above so labs can be picked up later without a second round trip.
+
+**`measurement` is nonetheless in v1's scope, and this is not a contradiction.** OMOP routes a row by the **target concept's** `domain_id`, not by the table the row came from. A small number of ICD diagnosis codes have a standard target that is a measurement concept, so those rows belong in `measurement` and v1 is designed to write them there. **They are not lab results, and no `labevents` row is read anywhere in v1.** The same routing rule sends a few diagnosis-derived rows to `procedure_occurrence`.
+
+Read the two together: **`measurement` is in scope, and lab coverage is zero by decision.** Both are true, and the second is the one this section is about.
+
+*Scope, not state: **the CDM currently holds 0 rows in every domain** — the load is the next milestone and has not run. This section describes what v1 maps, not what has been written.*
 
 ## Swapping in full MIMIC-IV
 
@@ -95,7 +101,7 @@ Full MIMIC-IV requires [PhysioNet credentialing](https://physionet.org/settings/
 Stated so these read as decisions rather than omissions:
 
 - **No serving surface.** No FastAPI app, no container endpoint, no inference API. The deliverable is the pipeline and the data model; a containerised endpoint is evidenced separately in [unet-segmentation](https://github.com/mfalias/unet-segmentation).
-- **No laboratory results in v1** — `measurement` is deferred, for the reason given [above](#laboratory-results-are-not-mapped-in-v1). Not an oversight and not a failed attempt.
+- **No laboratory results in v1** — lab mapping is deferred, for the reason given [above](#laboratory-results-are-not-mapped-in-v1). Not an oversight and not a failed attempt. Note this is a statement about **labs**, not about the `measurement` table, which is populated by domain routing from diagnosis codes.
 
 ## Licensing
 

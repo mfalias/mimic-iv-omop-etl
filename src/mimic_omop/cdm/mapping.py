@@ -48,10 +48,17 @@ Both a row-weighted and a distinct-code rate are reported, because they answer
 different questions: row-weighted says how much of the data maps, distinct says
 how much of the vocabulary surface is covered.
 
-v1 maps six domains. ``measurement`` is deliberately absent — MIMIC-IV v2.2's
+v1 maps eight domains (six until 2026-08-04). Rows route by the **target**
+concept's ``domain_id``, not by the source table, so ``diagnoses_icd`` feeds
+``condition_occurrence``, ``observation``, ``procedure_occurrence`` and
+``measurement``. A code whose targets span two domains is written to both;
+there is no precedence rule.
+
+``measurement`` being populated is **not** lab coverage. MIMIC-IV v2.2's
 ``d_labitems`` carries no lab code at all, only free text, so there is nothing
-for this module to join on. See the criteria amendment in the project plan;
-mapping labs would require exactly the string matching this file forbids.
+for this module to join on and no ``labevents`` row is read anywhere in v1.
+See the criteria amendment in the project plan; mapping labs would require
+exactly the string matching this file forbids.
 """
 
 from __future__ import annotations

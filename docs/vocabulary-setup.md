@@ -19,11 +19,20 @@ Once approved, sign in and take the **API key** from **https://uts.nlm.nih.gov/u
 
 > **The v1 domains do not need this key — deselect CPT-4 and skip §3 entirely.**
 > Added 2026-07-30, derived from the demo data rather than assumed. CPT-4 and
-> HCPCS reach the CDM only through `procedure_occurrence`, and that domain is
-> **not** in Now #3's v1 set — six domains as of 2026-07-30: `person`,
+> HCPCS reach the CDM only through the **`hosp/hcpcsevents`** table, which holds
+> **61 rows** in the demo and is **not a v1 source**.
+>
+> **Updated 2026-08-04 — the conclusion is unchanged, the reason is narrower.**
+> This note originally read *"CPT-4 and HCPCS reach the CDM only through
+> `procedure_occurrence`, and that domain is not in the v1 set"*. That reason no
+> longer holds: routing by target `domain_id` put `procedure_occurrence` and
+> `measurement` into v1, so the set is **eight domains** — `person`,
 > `observation_period`, `visit_occurrence`, `condition_occurrence`,
-> `drug_exposure`, `death`. (`measurement` was deferred to `Next` the same day;
-> see §2.) The demo's `hosp/hcpcsevents` holds **61 rows** in total.
+> `drug_exposure`, `death`, `procedure_occurrence`, `measurement`. **You still
+> do not need the key**, because the `procedure_occurrence` rows v1 writes come
+> from ICD *diagnosis* codes by domain routing, not from CPT-4 or HCPCS. Lab
+> mapping remains deferred and `measurement`'s rows likewise arrive from
+> diagnosis codes; see §2.
 >
 > This matters because §3 is the single longest step in this document — multiple
 > hours, restart-prone — and it buys nothing for v1. Keep the licence (it is
