@@ -853,7 +853,18 @@ def run(conn: psycopg.Connection[TupleRow], cfg: Config, crosswalk: Crosswalk) -
         "cdm_version": cfg.cdm.version,
         "mimic_version": cfg.mimic.version,
         "scale_evidence": "none",
-        "hosp_only_admissions": "untested-on-demo",
+        # ← retired 2026-08-06 for v1; the reason travels with it, below.
+        "hosp_only_admissions": "retired-v1",
+        "hosp_only_admissions_retirement": (
+            "No branch to defend: visit_occurrence and observation_period derive from "
+            "admissions alone and never read icustays, because ICU stays are "
+            "visit_detail, which is out of v1 scope. The guard promised a synthetic "
+            "fixture defending an untested code path; that path does not exist in v1, "
+            "so the fixture would pass without exercising anything — the vacuous-pass "
+            "pattern sql/checks/etl_row_level.sql was built to expose. Reopen if a "
+            "future version's derivation ever consults icustays or v1 gains "
+            "visit_detail. Retired 2026-08-06."
+        ),
         "note": (
             "Row counts for the 100-patient demo. Counts, not a benchmark: nothing here "
             "evidences volume, throughput or ingest time."

@@ -233,10 +233,32 @@ def test_routed_table_counts_sum_to_the_target_rows(manifest):
     assert rx == manifest["accounting"]["prescriptions"]["target_rows_written"]
 
 
-def test_manifest_carries_both_demo_guards(manifest):
-    """100 patients cannot evidence scale, and the hosp-only branch never runs."""
+def test_manifest_carries_the_scale_guard(manifest):
+    """100 patients cannot evidence scale. This guard is live and unchanged."""
     assert manifest["scale_evidence"] == "none"
-    assert manifest["hosp_only_admissions"] == "untested-on-demo"
+
+
+def test_the_retired_hosp_only_guard_states_a_reason_and_a_reopen_condition(manifest):
+    """A retirement with no reason is a silent deletion.
+
+    Mirrors tests/test_dqd_results.py::test_retirable_classes_state_a_retirement
+    _condition, which guards the inverse case — *"a temporary excuse with no
+    expiry is a permanent one wearing a disguise"*. The same argument runs
+    backwards here: a guard removed without a recorded reason and a recorded way
+    back is indistinguishable from one that was quietly dropped because it was
+    inconvenient.
+
+    Retired 2026-08-06. `visit_occurrence` and `observation_period` derive from
+    `admissions` alone and never read `icustays`, so the untested branch the
+    guard promised to defend does not exist in v1 — writing the fixture would
+    have produced a test that passes without exercising anything.
+    """
+    assert manifest["hosp_only_admissions"] == "retired-v1"
+
+    reason = manifest["hosp_only_admissions_retirement"]
+    assert "icustays" in reason, "the retirement must name what would reopen it"
+    assert "Reopen if" in reason, "a retirement with no way back is a deletion"
+    assert "2026-08-06" in reason, "the retirement must carry its date"
 
 
 def test_measurement_being_populated_is_labelled_as_not_lab_coverage(manifest):

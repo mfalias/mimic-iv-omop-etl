@@ -22,7 +22,9 @@ v3.0 added records from 2020–2022. **v3.1 fixed bugs** in `d_labitems`, `labev
 
 **All 100 demo patients have at least one ICU stay** (verified 100/100 against `icustays` joined to `patients`). Full MIMIC-IV has 364,627 patients against 94,458 ICU stays, so the majority of real patients are **hospital-only**.
 
-The demo therefore contains **zero hospital-only patients**, and any code path specific to an admission without an ICU stay never executes against it. That is covered by a synthetic fixture and flagged `hosp_only_admissions: untested-on-demo` rather than left silent.
+The demo therefore contains **zero hospital-only patients**, and any code path specific to an admission without an ICU stay never executes against it. ~~That is covered by a synthetic fixture and flagged `hosp_only_admissions: untested-on-demo` rather than left silent.~~
+
+> **Corrected and retired 2026-08-06.** The fixture claim was false — no such fixture ever existed in this repo. And in v1 there is **no such code path to cover**: `visit_occurrence` and `observation_period` derive from `admissions` alone and never read `icustays`, since ICU stays belong in `visit_detail`, which v1 does not load. So the sentence above describes a risk that is real for *full MIMIC-IV* and not yet real for *this build*. The guard is retired for v1 and the run record carries its reason and reopen condition. **This paragraph's first sentence still stands** — the sampling difference is genuine, and it is why the swap to v3.1 needs the derivation revisited rather than assumed.
 
 Second sampling artefact: **the `d_` dictionary tables ship complete, not subset.** `d_icd_diagnoses` carries 109,775 rows against 1,472 distinct ICD codes actually used in `diagnoses_icd`. Any mapping-coverage rate must use **codes used** as its denominator; coverage over dictionary size is meaningless.
 

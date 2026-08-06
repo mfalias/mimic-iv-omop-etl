@@ -150,9 +150,15 @@ Alongside the two standing project guards:
 
 ```
 scale_evidence:        none
-hosp_only_admissions:  untested-on-demo
+hosp_only_admissions:  untested-on-demo    # ← retired for v1 2026-08-06, no branch to defend
 dqd_evidence:          structural-only     # ← retired by the Now #3 populated run
 ```
+
+The values above are what *this* run carried and are left as written. The
+annotations mark guards retired since. `hosp_only_admissions` was retired
+because `visit_occurrence` derives from `admissions` alone and never reads
+`icustays` — there is no untested branch for a fixture to defend in v1. Reopen
+if a derivation ever consults `icustays`.
 
 ### Also not exercised here
 
