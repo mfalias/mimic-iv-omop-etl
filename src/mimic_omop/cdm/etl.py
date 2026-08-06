@@ -209,6 +209,9 @@ class Crosswalk:
 
     entries: tuple[tuple[str, str, int], ...]
     type_concepts: Mapping[str, int]
+    #: Concept a visit takes when an ED registration precedes the admission,
+    #: unioned with the ``admission_type`` map rather than replacing it.
+    ed_arrival_concept_id: int = 0
 
     def concept_for(self, field: str, source_value: str) -> int | None:
         for f, value, concept_id in self.entries:
@@ -240,7 +243,19 @@ def load_crosswalk(path: Any = None) -> Crosswalk:
             entries.append((field, value, int(row["concept_id"])))
 
     types = {key: int(spec["concept_id"]) for key, spec in raw["type_concepts"].items()}
-    return Crosswalk(entries=tuple(entries), type_concepts=types)
+
+    ed = raw["visit"].get("ed_arrival")
+    if ed is None:
+        raise EtlError(
+            "config/source-to-concept.yaml: visit.ed_arrival is missing. The visit rule is a "
+            "union of admission_type and an ED-registration timestamp; dropping the second "
+            "half silently demotes 53 demo visits from 262 to 9201."
+        )
+    return Crosswalk(
+        entries=tuple(entries),
+        type_concepts=types,
+        ed_arrival_concept_id=int(ed["concept_id"]),
+    )
 
 
 def create_crosswalk_table(conn: psycopg.Connection[TupleRow], crosswalk: Crosswalk) -> None:
@@ -269,6 +284,11 @@ def assert_crosswalk_targets_exist(
     """
     wanted = sorted({cid for _f, _v, cid in crosswalk.entries if cid != 0})
     wanted += sorted(set(crosswalk.type_concepts.values()))
+    # The ED-arrival concept is a crosswalk target like any other and gets the
+    # same no-minting check — it is written to 181 visits, so a wrong id here is
+    # a wrong id on two thirds of the spine.
+    if crosswalk.ed_arrival_concept_id:
+        wanted.append(crosswalk.ed_arrival_concept_id)
     with conn.cursor() as cur:
         rows = cur.execute(
             f"SELECT concept_id FROM {cdm_schema}.concept "  # noqa: S608
@@ -523,7 +543,13 @@ def observation_period_sql(*, cdm_schema: str, source_schema: str, type_concept_
     """
 
 
-def visit_occurrence_sql(*, cdm_schema: str, source_schema: str, type_concept_id: int) -> str:
+def visit_occurrence_sql(
+    *,
+    cdm_schema: str,
+    source_schema: str,
+    type_concept_id: int,
+    ed_arrival_concept_id: int = 0,
+) -> str:
     """One visit per hospital admission.
 
     ``visit_occurrence_id`` is ``hadm_id`` and ``person_id`` is ``subject_id``:
@@ -543,7 +569,15 @@ def visit_occurrence_sql(*, cdm_schema: str, source_schema: str, type_concept_id
         )
         SELECT  a.hadm_id,
                 a.subject_id,
-                COALESCE(v.concept_id, 0),
+                -- Union, not override. An ED registration before admission
+                -- promotes the visit to the ED-and-inpatient concept; absence of
+                -- one falls back to the admission_type map, which is why the 6
+                -- EW EMER. rows carrying no ED timestamps stay at 262.
+                CASE
+                  WHEN a.edregtime IS NOT NULL AND a.edregtime < a.admittime
+                    THEN {ed_arrival_concept_id}
+                  ELSE COALESCE(v.concept_id, 0)
+                END,
                 a.admittime::date,
                 a.admittime,
                 a.dischtime::date,
@@ -788,7 +822,10 @@ def run(conn: psycopg.Connection[TupleRow], cfg: Config, crosswalk: Crosswalk) -
     )
     conn.execute(
         visit_occurrence_sql(
-            cdm_schema=schema, source_schema=source_schema, type_concept_id=types["admissions"]
+            cdm_schema=schema,
+            source_schema=source_schema,
+            type_concept_id=types["admissions"],
+            ed_arrival_concept_id=crosswalk.ed_arrival_concept_id,
         )
     )
     conn.execute(

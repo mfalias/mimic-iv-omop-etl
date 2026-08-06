@@ -176,6 +176,51 @@ ethnicity:
 visit:
   source: mimiciv.admissions.admission_type
   target_field: visit_occurrence.visit_concept_id
+
+  # ED ARRIVAL IS A SECOND SIGNAL, AND THE RULE IS A UNION (decided 2026-08-06,
+  # amending that day's earlier source-to-concept decision).
+  #
+  # `admission_type` is not the only place MIMIC records that a patient came
+  # through the emergency department. `admissions.edregtime` is an ED
+  # registration timestamp, and the two disagree on 59 of 275 demo admissions —
+  # in BOTH directions:
+  #
+  #   53  typed plain Inpatient by admission_type, yet carrying an ED
+  #       registration before admittime (41 OBSERVATION ADMIT, 8 URGENT,
+  #       3 DIRECT EMER., 1 DIRECT OBSERVATION)
+  #    6  EW EMER. — admission_type explicitly asserts an emergency-ward
+  #       admission — with NO edregtime and NO edouttime at all
+  #
+  # Union, because each field is evidence OF ED involvement and neither absence
+  # is evidence against it. Those 6 rows are the case that settles it: MIMIC
+  # states the admission was an emergency-ward one and simply has no ED timing
+  # data, so reading missing timestamps as "no ED" would treat absence as a
+  # negative finding — the same error this project rejected for lab codes and
+  # for source_concept_id = 0.
+  #
+  # KNOWN TENSION, recorded rather than resolved: 3 `DIRECT EMER.` admissions
+  # carry an edregtime, and "direct" means bypassing the ED. The source
+  # contradicts itself on those 3. The union resolves it toward ED, which is the
+  # inclusive reading; a reviewer could reasonably prefer the label.
+  #
+  # WHAT edregtime MEANS. MIMIC-IV documents it as the emergency-department
+  # registration time (`edouttime` the departure). The repo carried no statement
+  # of this, so it is recorded here — and supported empirically rather than
+  # asserted, measured 2026-08-06 against the demo: all 182 admissions with both
+  # timestamps have edregtime < edouttime (never inverted), the mean interval is
+  # 9.1 hours, and 174 of 182 have edouttime AFTER admittime. So the ED episode
+  # typically straddles the admission rather than ending before it — which is
+  # itself the argument for one combined visit concept rather than two visits.
+  ed_arrival:
+    concept_id: 262
+    concept_name: "Emergency Room and Inpatient Visit"
+    rule: edregtime_before_admittime
+    why: >-
+      An ED registration earlier than the admission timestamp means the patient
+      arrived through the emergency department and was subsequently admitted.
+      Applied as a union with the admission_type map below: this rule can only
+      promote a visit to 262, never demote one.
+
   map:
     - source_value: "EW EMER."
       concept_id: 262

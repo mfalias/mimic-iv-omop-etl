@@ -119,6 +119,48 @@ def test_non_hispanic_values_map_to_zero_not_to_not_hispanic(crosswalk):
         assert crosswalk.concept_for("ethnicity", value) == 0
 
 
+def test_ed_arrival_is_a_union_that_can_only_promote(crosswalk):
+    """`admission_type` is not MIMIC's only record that a patient came via the ED.
+
+    The two signals disagree on 59 of 275 demo admissions, in both directions:
+    53 typed plain Inpatient carry an ED registration before admission, and 6
+    `EW EMER.` rows assert an emergency-ward admission with no ED timestamps at
+    all. The rule is a union because each field is evidence OF ED involvement
+    and neither absence is evidence against it — reading missing timestamps as
+    "no ED" would treat absence as a negative finding, which this project has
+    already rejected for lab codes and for `source_concept_id = 0`.
+
+    Pinned as promote-only: the generated SQL must fall back to the
+    `admission_type` map rather than overriding it, or those 6 rows silently
+    demote to plain Inpatient.
+    """
+    assert crosswalk.ed_arrival_concept_id == 262
+    sql = etl.visit_occurrence_sql(
+        cdm_schema="cdm", source_schema="mimiciv", type_concept_id=0, ed_arrival_concept_id=262
+    )
+    assert "edregtime" in sql
+    assert "COALESCE(v.concept_id, 0)" in sql, "the admission_type map must remain the fallback"
+    assert "a.edregtime < a.admittime" in sql
+
+
+def test_the_loader_refuses_a_crosswalk_with_no_ed_arrival_rule(tmp_path):
+    """Dropping half a union is not a smaller rule, it is a different one —
+    it would silently demote 53 demo visits from 262 to 9201."""
+    bad = tmp_path / "x.yaml"
+    bad.write_text(
+        yaml.safe_dump(
+            {
+                "race": {"map": []},
+                "ethnicity": {"map": []},
+                "visit": {"map": []},
+                "type_concepts": {},
+            }
+        )
+    )
+    with pytest.raises(etl.EtlError, match="ed_arrival is missing"):
+        etl.load_crosswalk(bad)
+
+
 def test_no_visit_is_typed_intensive_care(crosswalk):
     """ICU stays are visit_detail in CDM 5.4, which v1 does not load. Typing a
     visit as Intensive Care would claim a model this build does not have."""
