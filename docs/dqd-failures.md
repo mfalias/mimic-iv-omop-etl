@@ -225,7 +225,7 @@ meaningful than it is.
 | 22 | `plausibleValueHigh`, all at 100% violated | **de-identification artefact** |
 | 3 | `measurePersonCompleteness` ×2, `measureConditionEraCompleteness` | **accepted divergence** — v1 builds no era tables |
 | 2 | `sourceConceptRecordCompleteness`, `standardConceptRecordCompleteness` on `DEATH` | **accepted divergence** — MIMIC records a date, not a cause |
-| 2 | `plausibleStartBeforeEnd`, `plausibleTemporalAfter` on `DRUG_EXPOSURE` | **accepted divergence** — see below |
+| 2 | `plausibleStartBeforeEnd`, `plausibleTemporalAfter` on `DRUG_EXPOSURE` | **accepted divergence** — **one finding, two checks**; see below |
 | 1 | `fkClass` on `DRUG_STRENGTH` | **accepted divergence** — Athena vocabulary content, 0.12% |
 
 ## 2. `plausibleStartBeforeEnd` / `plausibleTemporalAfter` on `DRUG_EXPOSURE`
