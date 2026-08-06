@@ -275,6 +275,30 @@ def test_routed_table_counts_sum_to_the_target_rows(manifest):
     assert rx == manifest["accounting"]["prescriptions"]["target_rows_written"]
 
 
+def test_negative_duration_rows_are_pinned_not_merely_described(manifest):
+    """163 drug rows end before they start, and that count must not drift.
+
+    Classified an accepted divergence rather than a defect: MIMIC's stoptime
+    precedes its starttime for 753 prescriptions and the ETL carries them
+    faithfully. Clamping to GREATEST(start, stop) would fabricate a specific
+    zero-duration claim with no evidentiary basis — worse than a visibly wrong
+    real value, and the same reasoning that left death dates unclamped.
+
+    Pinned because this differs from the death-date case in one way that
+    matters: a negative duration is **structurally invalid** downstream, not
+    merely surprising. A consumer computing `end - start` gets a negative
+    number. So prose alone is not enough — an exact count, asserted, is what
+    stops it drifting the way unpinned counts did earlier the same day.
+
+    The number reconciles to source exactly, which is why it can be pinned at
+    all: 753 = 81 no-NDC + 507 intra-day + 2 unmapped + 163 loaded.
+    """
+    assert manifest["known_negative_duration_rows"] == 163
+    why = manifest["why_negative_durations_are_not_clamped"]
+    assert "not clamp" in why.lower() or "does NOT clamp" in why
+    assert "753" in why and "163" in why, "the reconciliation must travel with the count"
+
+
 def test_manifest_carries_the_scale_guard(manifest):
     """100 patients cannot evidence scale. This guard is live and unchanged."""
     assert manifest["scale_evidence"] == "none"

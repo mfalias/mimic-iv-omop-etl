@@ -853,6 +853,19 @@ def run(conn: psycopg.Connection[TupleRow], cfg: Config, crosswalk: Crosswalk) -
 
     tables = {t: count_rows(conn, schema, t) for t in LOAD_ORDER}
 
+    # Rows whose end date precedes their start date. MIMIC has 753 prescriptions
+    # with stoptime < starttime and this ETL carries them faithfully rather than
+    # clamping — see the manifest note below. Pinned as a number because the
+    # value is structurally invalid downstream (a duration computed from these is
+    # negative), so it must not be free to drift the way an unpinned count can.
+    with conn.cursor() as cur:
+        row = cur.execute(
+            f"SELECT count(*) FROM {schema}.drug_exposure "  # noqa: S608
+            "WHERE drug_exposure_end_date < drug_exposure_start_date"
+        ).fetchone()
+    assert row is not None
+    negative_duration = int(row[0])
+
     accounting: dict[str, Any] = {}
     for which, source_table in (("diagnosis", "diagnoses_icd"), ("prescription", "prescriptions")):
         with conn.cursor() as cur:
@@ -924,6 +937,22 @@ def run(conn: psycopg.Connection[TupleRow], cfg: Config, crosswalk: Crosswalk) -
             "row is read: MIMIC-IV v2.2 d_labitems carries no lab code, only free text."
         ),
         "tables": tables,
+        "known_negative_duration_rows": negative_duration,
+        "why_negative_durations_are_not_clamped": (
+            "drug_exposure rows whose end date precedes their start date, because "
+            "MIMIC's stoptime precedes its starttime for 753 prescriptions. The ETL "
+            "writes COALESCE(stoptime, starttime) and does NOT clamp to "
+            "GREATEST(start, stop): clamping would fabricate a specific zero-duration "
+            "claim with no evidentiary basis, which is worse than a visibly wrong real "
+            "value. Same reasoning that left death dates unclamped on 2026-08-06. "
+            "DQD reports this as plausibleStartBeforeEnd and plausibleTemporalAfter; "
+            "it is classified an accepted divergence in docs/dqd-failures.md. Pinned "
+            "here because a negative duration is structurally invalid downstream, so "
+            "the count must not be free to drift. "
+            "Reconciles to source exactly: 753 inverted prescriptions = 81 carrying no "
+            "NDC (excluded by stated rule) + 507 whose inversion is intra-day and "
+            "vanishes when truncated to a date + 2 unmapped + 163 that become CDM rows."
+        ),
         "accounting": accounting,
     }
 

@@ -151,21 +151,34 @@ Alongside the two standing project guards:
 ```
 scale_evidence:        none
 hosp_only_admissions:  untested-on-demo    # ← retired for v1 2026-08-06, no branch to defend
-dqd_evidence:          structural-only     # ← STILL STANDS; see below
+dqd_evidence:          structural-only     # ← retired 2026-08-06 by the run below
 ```
 
 The values above are what *this* run carried and are left as written. The
 annotations mark guards retired since.
 
-**`dqd_evidence: structural-only` is NOT retired.** This line previously read
-*"← retired by the Now #3 populated run"*, which was **false when written and
-still is**: it described a retirement in the future tense as though it had
-happened. **DQD has not been re-run against the populated CDM.** Achilles has
-(2026-08-06, `manifests/achilles-populated.json`, 194 of 194) — and Achilles is
-a different tool answering a different question. DQD's structural-only evidence
-stands until `make dqd` is run against the populated model and its result JSON
-replaces the empty-CDM one. Corrected 2026-08-06; old wording struck rather than
-deleted, the same treatment the push rule and `hosp_only_admissions` got.
+**`dqd_evidence: structural-only` is retired, and this is the event that
+retired it.** `make dqd` ran against the populated CDM on **2026-08-06** in 70
+seconds: **2,374 checks · 1,325 not applicable · 1,049 evaluated · 30 failed ·
+0 errored**, recorded in
+[`manifests/dqd-environment-populated.json`](../manifests/dqd-environment-populated.json)
+with `dqd_evidence: populated`. All 30 failures are named individually with a
+class in [`docs/dqd-failures.md`](dqd-failures.md). The structural-only label
+applied to the empty run and still describes it accurately; it no longer
+describes the project's DQD evidence, which is now over real rows.
+
+Stated as a completed event with its date, counts and artefact, because the
+earlier version of this line was the opposite: it read *"← retired by the Now #3
+populated run"* while that run had not happened, describing an anticipated
+retirement in language indistinguishable from a real one. That was corrected on
+2026-08-06 before this run, and the general lesson is recorded below.
+
+> **A guard annotated with the event that *will* retire it reads, later, as
+> though that event occurred.** `hosp_only_admissions` above is a real
+> retirement — the event happened, and it carries a reason and a reopen
+> condition. `dqd_evidence` was an anticipation wearing the same clothes for
+> nine days. A retired-by note is only safe once the retiring event is in the
+> past, which is why this one names a duration, a date, five counts and a file.
 
 The general point, since this is the second instance in one session: **a guard
 annotated with the event that *will* retire it reads, later, as though that

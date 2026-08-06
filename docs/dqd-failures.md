@@ -209,3 +209,75 @@ meaningful than it is.
   to the 8 vocabulary tables. That 31 is unrelated to the 31 MIMIC source
   tables in the staging schema; the coincidence is noted so the two are never
   conflated.
+
+---
+
+# The populated run — 2026-08-06
+
+`make dqd` against the loaded CDM. **2,374 checks · 1,325 not applicable · 1,049 evaluated · 30 failed · 0 errored**, in 70 seconds. Summary in [`manifests/dqd-environment-populated.json`](../manifests/dqd-environment-populated.json).
+
+**The result JSON is not committed for this run**, unlike the empty one. It carries `numDenominatorRows` for 472 CONCEPT-level checks whose `checkId` embeds the concept id, which is per-concept frequency over real demo records — the class the 2026-07-30 licensing decision withholds. It stays on disk, gitignored, exactly as `achilles_results` does. The empty run's JSON remains committed and is safe: every concept check there is Not Applicable with a null denominator.
+
+## The 30 failures
+
+| n | check | class |
+|---:|---|---|
+| 22 | `plausibleValueHigh`, all at 100% violated | **de-identification artefact** |
+| 3 | `measurePersonCompleteness` ×2, `measureConditionEraCompleteness` | **accepted divergence** — v1 builds no era tables |
+| 2 | `sourceConceptRecordCompleteness`, `standardConceptRecordCompleteness` on `DEATH` | **accepted divergence** — MIMIC records a date, not a cause |
+| 2 | `plausibleStartBeforeEnd`, `plausibleTemporalAfter` on `DRUG_EXPOSURE` | **accepted divergence** — see below |
+| 1 | `fkClass` on `DRUG_STRENGTH` | **accepted divergence** — Athena vocabulary content, 0.12% |
+
+## 2. `plausibleStartBeforeEnd` / `plausibleTemporalAfter` on `DRUG_EXPOSURE`
+
+**Class: accepted divergence**
+
+163 of 15,128 `drug_exposure` rows (1.08%, against a 1% threshold) have `drug_exposure_end_date` earlier than `drug_exposure_start_date`.
+
+### Where the number comes from — reconciled, not asserted
+
+MIMIC has **753** prescriptions whose `stoptime` precedes their `starttime`. That is not the same number as 163, and the gap is fully accounted for:
+
+| | rows |
+|---|---:|
+| source prescriptions with `stoptime < starttime` | **753** |
+| − carrying no NDC, excluded by stated rule | −81 |
+| − inversion is **intra-day**, so it vanishes when truncated to a date | **−507** |
+| − code carries no standard `"Maps to"` target | −2 |
+| **= rows written to the CDM** | **163** |
+
+The dominant term is the middle one, and it is the same date-versus-datetime distinction that governs the visit-window exception: most of these prescriptions stop a few hours before they start, which disappears at `date` granularity. Only 165 invert at whole-date level, and 163 of those map.
+
+### Why this is not a defect
+
+The ETL writes `COALESCE(stoptime, starttime)` and carries the source faithfully. No code here produces the inversion; MIMIC supplies it.
+
+**Clamping to `GREATEST(start, stop)` was considered and rejected.** It would replace a visibly wrong real value with a *fabricated* zero-duration claim that has no evidentiary basis — asserting the exposure lasted exactly no time, which the source nowhere says. A wrong value a reader can see is better than an invented one they cannot. This is the same reasoning that left death dates unclamped on 2026-08-06: capping a recorded value to make a check pass alters the source rather than reporting it.
+
+### Why this is not a sample artefact
+
+Nothing to do with patient count. The inversion rate is a property of how MIMIC records pharmacy order times and would persist at full scale, so filing it as a sample artefact would falsely predict that more data fixes it.
+
+### Why it carries a pinned count rather than only this prose
+
+**This case differs from the death-date exception in one way that matters.** A drug exposure ending after a patient's death is *surprising*; one ending before it starts is **structurally invalid** — a consumer computing `end - start` gets a negative number, not merely an odd one.
+
+So the count is machine-checked, not just described. `manifests/cdm-load.json` carries `known_negative_duration_rows: 163` with its reconciliation attached, and `tests/test_etl.py` asserts it. An unpinned count is free to drift, which is exactly what happened to several figures earlier the same day before they were pinned.
+
+### No retirement condition
+
+Permanent, per the accepted-divergence obligation: MIMIC will not stop recording these, and this project will not clamp them.
+
+## 3. `plausibleValueHigh` — 22 failures, all at 100% violated
+
+**Class: de-identification artefact**
+
+Every populated date field fails DQD's ceiling of `DATEADD(dd,1,GETDATE())` — *no later than tomorrow*. The demo's dates run **2110-04-11 to 2201-12-11**, because MIMIC relocates each patient into a synthetic future window.
+
+**Predicted before the run, from DQD's shipped v5.4 threshold file rather than from the output**: 31 v1 date fields carry that ceiling. 22 failed. The 9-field gap reconciles — those columns are entirely NULL in this load (`condition_end_date` 3824/3824 null, `procedure_end_date` 36/36 null), so they have no values to violate. The companion `plausibleValueLow` floor of `'19500101'` passes on all 29 applicable fields, as predicted, since 2110 > 1950.
+
+**Most temporal checks are unaffected, and that is the point of the class.** MIMIC shifts each patient's dates *consistently*, so `plausibleAfterBirth`, `plausibleBeforeDeath`, `plausibleDuringLife`, `plausibleStartBeforeEnd` and `withinVisitDates` all compare two shifted dates and the shift cancels. Their results are genuine — which is precisely why the `DRUG_EXPOSURE` failure above is a real finding and not another artefact of shifting.
+
+### No retirement condition
+
+De-identification is permanent, and the check's premise — not the data — is what does not hold here.

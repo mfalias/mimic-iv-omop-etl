@@ -1,5 +1,5 @@
 {
-  "tests": 172,
+  "tests": 173,
   "per_file": {
     "tests/test_achilles_populated.py": 10,
     "tests/test_cdm_ddl.py": 16,
@@ -9,7 +9,7 @@
     "tests/test_conformance.py": 11,
     "tests/test_ddl.py": 6,
     "tests/test_dqd_results.py": 10,
-    "tests/test_etl.py": 35,
+    "tests/test_etl.py": 36,
     "tests/test_etl_row_level.py": 10,
     "tests/test_fetch.py": 9,
     "tests/test_load.py": 8,
