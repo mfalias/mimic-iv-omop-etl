@@ -18,7 +18,7 @@ separate from `failed`, and so does this document.
 | | |
 |---|---|
 | Result JSON | [`manifests/dqd-cdm-v5.4.2-empty.json`](../manifests/dqd-cdm-v5.4.2-empty.json) |
-| Environment | [`manifests/dqd-environment.json`](../manifests/dqd-environment.json) |
+| Environment | [`manifests/dqd-environment-empty.json`](../manifests/dqd-environment-empty.json) |
 | CDM state | **empty** — zero clinical rows; one metadata row in `cdm_source` |
 | DQD | 2.8.9 |
 | CDM DDL | OHDSI `CommonDataModel` `v5.4.2` |
@@ -38,7 +38,7 @@ evaluated at all.
 
 > **Do not quote DQD's own headline.** The result JSON's `Overview` block
 > reports `percentPassed: 99.96`, because it counts all 1,908 Not Applicable
-> checks as passed. That figure is recorded in `dqd-environment.json` under
+> checks as passed. That figure is recorded in `dqd-environment-empty.json` under
 > `dqd_reported_percent_passed` — with a `do_not_quote` field attached to the
 > number itself — so that it is identifiable and never cited. It is not a
 > measure of anything about this CDM.
@@ -49,7 +49,7 @@ evaluated at all.
 
 ## Classification
 
-Four classes. A failure must fall into exactly one, and the class determines
+Five classes. A failure must fall into exactly one, and the class determines
 what has to happen next.
 
 | Class | Meaning | Obligation |
@@ -57,7 +57,37 @@ what has to happen next.
 | **defect** | The ETL is wrong. | Fix it. A defect is never closed by documenting it. |
 | **sample artefact** | Caused by the 100-patient demo being a sample. | Must be **pre-registered** in [`config/dqd-expectations.yaml`](../config/dqd-expectations.yaml) before the run, with a retirement condition. |
 | **vocabulary-not-loaded** | Caused by the OMOP vocabulary being absent, not by the data or the sample. Would fail identically on full MIMIC-IV. | Must state a retirement condition naming what loading the vocabulary changes. |
+| **de-identification artefact** | Caused by MIMIC shifting every patient's dates into a synthetic future window. The data is correct; the *check's* premise is not. | Must name the check's absolute assumption and why shifting breaks it. **No retirement condition** — de-identification is permanent. |
 | **accepted divergence** | A permanent, deliberate deviation. | Must state why it is permanent, and carries no retirement condition. |
+
+**Why `de-identification artefact` is its own class** *(added 2026-08-06, before
+the populated run, so it is a prediction rather than a label found convenient
+afterwards)*. It is not a sample artefact: it has nothing to do with patient
+count and **more data makes it worse, not better**, so filing it there would
+falsely predict that full MIMIC-IV fixes it. It is not a defect: no ETL code is
+at fault and the dates are exactly what the source supplies. And it is not an
+accepted divergence: nothing was deliberately diverged from — the check is
+right in general and wrong about *this* source.
+
+The mechanism is narrow and worth stating precisely, because it does **not**
+affect most temporal checks. MIMIC shifts each patient's dates **consistently**,
+so every *relative* comparison survives intact — `plausibleAfterBirth`,
+`plausibleBeforeDeath`, `plausibleDuringLife`, `plausibleTemporalAfter`,
+`plausibleStartBeforeEnd` and `withinVisitDates` all compare two shifted dates,
+and the shift cancels. **Their results are genuine and are classified normally.**
+
+What breaks is any check against an **absolute calendar bound**. DQD's shipped
+v5.4 field thresholds give every date field:
+
+```
+plausibleValueLow  = '19500101'                threshold 1%
+plausibleValueHigh = DATEADD(dd,1,GETDATE())   threshold 1%
+```
+
+The demo's dates run **2110-04-11 to 2201-12-11**, so the 1950 floor passes on
+all 29 applicable v1 fields, and the "no later than tomorrow" ceiling fails on
+all **31**. That is the whole of this class, and it was identified from the
+threshold file *before* running rather than discovered in the output.
 
 **Why `vocabulary-not-loaded` is its own class rather than a kind of sample
 artefact.** The distinction is not bookkeeping. A sample artefact is a

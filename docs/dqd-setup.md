@@ -85,7 +85,7 @@ Outputs land in `manifests/`:
 | File | What |
 |---|---|
 | `dqd-cdm-v5.4.2-empty.json` | DQD result JSON, verbatim |
-| `dqd-environment.json` | R, JDK and OHDSI package versions, plus counts |
+| `dqd-environment-<state>.json` | R, JDK and OHDSI package versions, plus counts. State-named so a populated run cannot overwrite the empty run's record |
 | `achilles-smoke.json` | Achilles outcome, labelled non-evidentiary |
 
 The result file is named from the CDM state actually observed (`empty` or

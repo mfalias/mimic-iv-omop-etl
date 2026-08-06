@@ -30,7 +30,7 @@ from mimic_omop.config import load as load_config
 CFG = load_config()
 
 RESULTS = REPO_ROOT / "manifests" / f"dqd-cdm-{CFG.cdm.ddl_source_tag}-empty.json"
-ENVIRONMENT = REPO_ROOT / "manifests" / "dqd-environment.json"
+ENVIRONMENT = REPO_ROOT / "manifests" / "dqd-environment-empty.json"
 FAILURES_DOC = REPO_ROOT / "docs" / "dqd-failures.md"
 EXPECTATIONS = REPO_ROOT / "config" / "dqd-expectations.yaml"
 
@@ -43,6 +43,13 @@ CLASSES = {
     "defect",
     "sample artefact",
     "vocabulary-not-loaded",
+    # Added 2026-08-06, BEFORE the populated run, so it is a prediction rather
+    # than a label found convenient after seeing the output. MIMIC shifts every
+    # patient's dates into a synthetic future window, so DQD's absolute
+    # "no later than tomorrow" ceiling fails on all 31 v1 date fields. Not a
+    # sample artefact — more data makes it worse, not better — and not a defect,
+    # since no ETL code is at fault.
+    "de-identification artefact",
     "accepted divergence",
 }
 

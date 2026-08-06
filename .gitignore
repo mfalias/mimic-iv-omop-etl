@@ -46,3 +46,10 @@ config/local.yaml
 # DatabaseConnector drops this in the repo root when a query fails. It carries
 # the failing SQL and this machine's paths; it is a crash artefact, not a record.
 errorReportSql.txt
+
+# DQD result JSON from a POPULATED CDM carries per-concept denominators over
+# real demo records (472 CONCEPT-level checks, concept id embedded in checkId) —
+# the class the 2026-07-30 licensing decision withholds. The EMPTY-CDM run is
+# committed and safe: every concept check there is Not Applicable with a null
+# denominator. Decision 2026-08-06: summary manifest only, full JSON stays local.
+manifests/dqd-cdm-*-populated.json

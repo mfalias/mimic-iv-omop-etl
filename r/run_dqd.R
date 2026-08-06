@@ -131,7 +131,12 @@ message(sprintf(
 ))
 message("  It counts Not Applicable as passed. See the note in the manifest.")
 
-env_path <- file.path(root, "manifests", "dqd-environment.json")
+# State-named, for the same reason the result file is. Until 2026-08-06 this
+# was the fixed string "dqd-environment.json", so a populated run would have
+# OVERWRITTEN the empty run's counts, its do_not_quote note and its note — the
+# structural evidence closing a Now #2 criterion. The result JSON beside it was
+# always state-named; this companion was not.
+env_path <- file.path(root, "manifests", sprintf("dqd-environment-%s.json", state))
 manifest <- environment_manifest()
 manifest$cdm_state <- state
 manifest$cdm_ddl_tag <- cfg$cdm$ddl_source_tag
