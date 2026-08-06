@@ -106,10 +106,51 @@ def measure(
     return cov, rows
 
 
+def canonicalisation_checks(db: str, schema: str) -> dict:
+    """Both canonicalisation properties, per source path, refusing on either.
+
+    These back the claim in `mapping.py`'s docstring that notation alignment is
+    not a similarity match. Until 2026-08-06 that claim said it was "pinned by a
+    test" and nothing checked it, so the numbers are computed here — where the
+    coverage figures they sit beside are computed — and the script exits non-zero
+    rather than writing artifacts that would carry an unverified claim.
+
+    The two counts are kept apart deliberately. Merging them is how the original
+    sentence came to describe target-side cardinality (99, and legitimate) while
+    meaning source-side uniqueness (0, and the actual evidence).
+    """
+    out: dict[str, dict[str, int]] = {}
+    for path, cte in (
+        ("condition_occurrence", mapping.condition_canonicalisation_cte()),
+        ("drug_exposure", mapping.drug_canonicalisation_cte()),
+    ):
+        collapsed = int(q(db, mapping.raw_codes_collapsing_sql(canonicalisation_cte=cte))[0][0])
+        ambiguous = int(
+            q(
+                db,
+                mapping.ambiguous_source_concept_sql(cdm_schema=schema, canonicalisation_cte=cte),
+            )[0][0]
+        )
+        out[path] = {
+            "canonical_codes_matching_more_than_one_source_concept": ambiguous,
+            "raw_codes_collapsing_onto_one_canonical_form": collapsed,
+        }
+        if ambiguous or collapsed:
+            raise SystemExit(
+                f"REFUSING TO WRITE: {path} canonicalisation is not unambiguous — "
+                f"{ambiguous} canonical code(s) match more than one source concept, "
+                f"{collapsed} canonical form(s) have more than one raw code. "
+                "Fix the canonicalisation or record a decision; do not exempt a code."
+            )
+    return out
+
+
 def main() -> None:
     cfg = yaml.safe_load((ROOT / "config" / "config.yaml").read_text())
     db, schema = cfg["database"]["name"], cfg["cdm"]["schema"]
     vcfg = cfg["vocabulary"]
+
+    canon = canonicalisation_checks(db, schema)
 
     results = []
     for domain, cte, vocabs, source in [
@@ -144,6 +185,28 @@ def main() -> None:
             "that exist. Nothing downstream of the mapping has run."
         ),
         "denominator": "codes used in the source data, never dictionary size",
+        # Field names state their referent. The claim these replace said "no
+        # source code resolves to more than one concept", which read as
+        # target-side cardinality (99, and legitimate) while meaning source-side
+        # uniqueness (0). A name that carries the side cannot be misread the
+        # same way.
+        "canonicalisation": canon,
+        "what_canonicalisation_checks_are": (
+            "Two checks, and only one of them is evidence. "
+            "raw_codes_collapsing_onto_one_canonical_form is the real guard: it must be 0, "
+            "and it is verified capable of failing — a deliberately broken rule (ICD "
+            "truncated to three characters) drives it to 313. Injectivity is what separates "
+            "notation alignment from a similarity match, because the failure a heuristic "
+            "produces here is information loss: merging 414.01 and 414.1 into one spelling. "
+            "canonical_codes_matching_more_than_one_source_concept is "
+            "VACUOUS-BY-CONSTRUCTION and backs nothing: (concept_code, vocabulary_id) is "
+            "unique within ICD9CM, ICD10CM and NDC, so no canonicalisation can violate it. "
+            "It stayed at 0 under that same broken rule. Retained only to catch a future "
+            "Athena release duplicating a code within a source vocabulary. "
+            "TARGET-side cardinality is a third, different quantity and is deliberately not "
+            "asserted: 98 ICD codes and 1 NDC code carry more than one standard target, "
+            "which is the vocabulary being specific, and those rows correctly fan out."
+        ),
         "unmapped_row_counts_withheld": (
             "ODbL: docs/licensing.md requires synthetic rather than real demo rows in "
             "documentation. Codes are public coding standards; per-code frequencies are "
@@ -214,6 +277,23 @@ def main() -> None:
             f"{c.codes_mapped:,} / {c.codes_total:,} | **{c.code_rate:.2%}** |"
         )
     lines += [
+        "",
+        "**Canonicalisation destroys nothing, and this is checked rather than asserted.**",
+        "**0** raw codes collapse onto a shared canonical form, across all codes used in",
+        "both paths. That is what separates notation alignment from a similarity match:",
+        "the failure a heuristic produces here is **information loss** — given `41401` it",
+        "has no reason to keep `414.01` and `414.1` apart, and every row carrying either",
+        "becomes indistinguishable from the other. The check is **verified capable of",
+        "failing**: against a deliberately broken rule (ICD truncated to three characters)",
+        "it reports **313**. This file is not written if it is non-zero.",
+        "",
+        "A second count, `canonical_codes_matching_more_than_one_source_concept`, is",
+        "recorded in the manifest and is **not** evidence — it is",
+        "`VACUOUS-BY-CONSTRUCTION`, since `(concept_code, vocabulary_id)` is unique within",
+        "ICD9CM, ICD10CM and NDC. It guards a future vocabulary anomaly, nothing here.",
+        "*Target*-side cardinality is a third quantity and is not a defect at all: 98 ICD",
+        "codes and 1 NDC code carry more than one standard target, which is the vocabulary",
+        "being specific, and those rows correctly fan out into two tables.",
         "",
         "**Row coverage and code coverage answer different questions.** Row coverage",
         "says how much of the data resolves; code coverage says how much of the",

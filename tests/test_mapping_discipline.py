@@ -16,6 +16,7 @@ pattern actually bites.
 from __future__ import annotations
 
 import ast
+import json
 import re
 from pathlib import Path
 
@@ -264,6 +265,99 @@ def test_measurement_is_not_a_v1_source():
     re-adding it is a decision rather than a drift."""
     assert "measurement" not in mapping.V1_SOURCES
     assert set(mapping.V1_SOURCES) == {"condition_occurrence", "drug_exposure"}
+
+
+# --- canonicalisation is unambiguous, on the SOURCE side --------------------
+# Written 2026-08-06. Until then the module docstring claimed this check was
+# "pinned by a test" and no such test existed — a guard asserted and never
+# written, the same failure-by-absence class as the synthetic fixture the README
+# claimed until the same day.
+#
+# The counts come from manifests/mapping-coverage.json rather than from a live
+# query, because every test in this repo is DB-free by design: a test that only
+# fails when Postgres is up is a test that stops running. scripts/mapping_
+# coverage.py computes them and refuses to write its artifacts if either is
+# non-zero, so the manifest cannot record a passing number for a failing build.
+
+
+def _coverage_manifest() -> dict:
+    path = Path(mapping.__file__).resolve().parents[3] / "manifests" / "mapping-coverage.json"
+    return json.loads(path.read_text())
+
+
+def test_canonicalisation_destroys_no_distinction_between_codes():
+    """THE evidence for the module docstring's claim: the rewrite is injective.
+
+    The failure a similarity match produces here is **information loss** — given
+    `41401` it has no reason to keep `414.01` and `414.1` apart, and every row
+    carrying either becomes indistinguishable from the other. Injectivity rules
+    that out; nothing else in this module does.
+
+    **Verified capable of failing**, which is what makes it evidence rather than
+    a formality: against a deliberately broken rule (ICD truncated to three
+    characters) this count is 313; against the real rule, 0.
+
+    Asserted as exactly 0. No allowlist, no tolerance: if a future release
+    produces one, the fix is the canonicalisation or a recorded decision, never
+    an exempt-code list. This project learned that from `LIKE` — the
+    no-string-matching guard fired on a benign prefix test and the *code* was
+    rewritten rather than the guard carved, because carve-outs are how a guard
+    stops guarding.
+    """
+    canon = _coverage_manifest()["canonicalisation"]
+    assert canon, "the coverage manifest records no canonicalisation checks"
+    for path, counts in canon.items():
+        assert counts["raw_codes_collapsing_onto_one_canonical_form"] == 0, path
+
+
+def test_the_source_concept_ambiguity_count_is_recorded_but_is_not_evidence():
+    """VACUOUS-BY-CONSTRUCTION, and asserted as such rather than as a guard.
+
+    `(concept_code, vocabulary_id)` is unique within ICD9CM, ICD10CM and NDC, so
+    this count cannot be non-zero for any canonicalisation this module could
+    write — it stayed at 0 under the same broken rule that drove the injectivity
+    count to 313. It is kept to catch a future Athena release duplicating a code
+    within a source vocabulary, and it backs no claim in the docstring.
+
+    Asserting 0 here is therefore *not* the point; the point is that the manifest
+    says out loud that it is vacuous, so a later reader cannot promote the zero
+    into a fact about the mapping. That promotion is the exact error this pass
+    exists to correct, and it was nearly repeated by the first fix for it.
+    """
+    for path, counts in _coverage_manifest()["canonicalisation"].items():
+        assert counts["canonical_codes_matching_more_than_one_source_concept"] == 0, path
+    note = _coverage_manifest()["what_canonicalisation_checks_are"]
+    assert "VACUOUS-BY-CONSTRUCTION" in note
+    assert "backs nothing" in note
+
+
+def test_the_manifest_distinguishes_the_three_quantities():
+    """Three counts sit near each other and only one is evidence.
+
+    Injectivity (real), source-concept ambiguity (vacuous), and target-side
+    cardinality (legitimately 99, and not a defect). The original defect was one
+    phrase — "zero collisions" — reading as true of whichever the reader had in
+    mind, so the manifest has to name all three apart.
+    """
+    note = _coverage_manifest()["what_canonicalisation_checks_are"]
+    assert "only one of them is evidence" in note
+    assert "VACUOUS-BY-CONSTRUCTION" in note
+    assert "TARGET-side cardinality is a third, different quantity" in note
+    for counts in _coverage_manifest()["canonicalisation"].values():
+        assert all("source_concept" in k or "canonical_form" in k for k in counts)
+
+
+def test_the_collision_checks_never_reach_a_target_concept():
+    """Structural, not a naming convention: the queries stop at the join's left
+    side, so they cannot count targets even by mistake."""
+    for sql in (
+        mapping.ambiguous_source_concept_sql(
+            cdm_schema="cdm", canonicalisation_cte=mapping.condition_canonicalisation_cte()
+        ),
+        mapping.raw_codes_collapsing_sql(canonicalisation_cte=mapping.drug_canonicalisation_cte()),
+    ):
+        assert "concept_relationship" not in sql
+        assert "standard_concept" not in sql
 
 
 # --- the self-test: prove each pattern actually bites -----------------------

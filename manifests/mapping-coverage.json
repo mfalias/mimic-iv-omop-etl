@@ -11,6 +11,17 @@
   "cpt4_reconstituted": false,
   "what_these_rates_are": "The mapping is measured \u2014 the rate at which MIMIC's source codes resolve to standard concepts through the vocabulary. It is NOT a populated CDM, and these rates are statements about code resolvability, not about rows that exist. Nothing downstream of the mapping has run.",
   "denominator": "codes used in the source data, never dictionary size",
+  "canonicalisation": {
+    "condition_occurrence": {
+      "canonical_codes_matching_more_than_one_source_concept": 0,
+      "raw_codes_collapsing_onto_one_canonical_form": 0
+    },
+    "drug_exposure": {
+      "canonical_codes_matching_more_than_one_source_concept": 0,
+      "raw_codes_collapsing_onto_one_canonical_form": 0
+    }
+  },
+  "what_canonicalisation_checks_are": "Two checks, and only one of them is evidence. raw_codes_collapsing_onto_one_canonical_form is the real guard: it must be 0, and it is verified capable of failing \u2014 a deliberately broken rule (ICD truncated to three characters) drives it to 313. Injectivity is what separates notation alignment from a similarity match, because the failure a heuristic produces here is information loss: merging 414.01 and 414.1 into one spelling. canonical_codes_matching_more_than_one_source_concept is VACUOUS-BY-CONSTRUCTION and backs nothing: (concept_code, vocabulary_id) is unique within ICD9CM, ICD10CM and NDC, so no canonicalisation can violate it. It stayed at 0 under that same broken rule. Retained only to catch a future Athena release duplicating a code within a source vocabulary. TARGET-side cardinality is a third, different quantity and is deliberately not asserted: 98 ICD codes and 1 NDC code carry more than one standard target, which is the vocabulary being specific, and those rows correctly fan out.",
   "unmapped_row_counts_withheld": "ODbL: docs/licensing.md requires synthetic rather than real demo rows in documentation. Codes are public coding standards; per-code frequencies are demo-derived, so the listings are ordered by frequency without publishing it. Decision 2026-07-30.",
   "v1_domains_mapped_from_a_source_code": [
     "condition_occurrence",

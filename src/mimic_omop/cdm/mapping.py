@@ -34,11 +34,49 @@ to be canonicalised before any join could resolve:
 Neither is a similarity match. A similarity match compares two different strings
 and guesses they mean the same thing; these rewrite one code into the single
 canonical spelling the coding system defines for it, with exactly one correct
-answer. The evidence that this is true rather than merely claimed: after
-canonicalisation **no source code resolves to more than one concept** — zero
-collisions across all 1,474 ICD codes and 1,249 NDC codes. A heuristic would
-collide. That check is pinned by a test, because "it's normalisation, not
-matching" is precisely the kind of assertion that needs to be falsifiable.
+answer.
+
+**The failure a heuristic actually produces here is information loss.** A fuzzy
+match given ``41401`` has no reason to preserve the distinction between
+``414.01`` and ``414.1``: distinct source codes end up sharing one spelling, and
+every row carrying either becomes indistinguishable from the other. **Injectivity
+is what rules that out** — canonicalisation cannot merge two codes, because the
+coding standard defines exactly one correct spelling for each.
+
+**The evidence, falsifiable rather than asserted:** no two raw codes collapse
+onto one canonical form — **0**, across all 1,474 ICD and 1,249 NDC codes used.
+Run against a deliberately broken rule (ICD codes truncated to three characters)
+the same check reports **313**, so it is a check that fails when the property
+fails. Recomputed by ``scripts/mapping_coverage.py``, which refuses to write its
+artifacts if it is non-zero, and asserted by ``tests/test_mapping_discipline.py``.
+
+**Target-side cardinality is a different quantity and is not a defect.** 98 ICD
+codes and 1 NDC code carry more than one *standard target*, which is the
+vocabulary being specific rather than the mapping being ambiguous — and is why
+those rows fan out into two tables further down this file.
+
+.. note::
+
+   **Two claims in this passage were wrong until 2026-08-06, and the first fix
+   for them nearly made a third.**
+
+   It read *"no source code resolves to more than one concept — zero
+   collisions"*. That describes **target**-side cardinality, which is 99 and
+   legitimate, not 0 — and the routing section below depends on it being
+   non-zero. Same shape, different claim.
+
+   It also said *"that check is pinned by a test"* when **no such test
+   existed** — a guard asserted and never written, the same failure-by-absence
+   class as the synthetic fixture the README claimed until the same day.
+
+   The obvious replacement — *a canonical code matches exactly one source
+   concept* — is **unfalsifiable here**: ``(concept_code, vocabulary_id)`` is
+   unique within ICD9CM, ICD10CM and NDC, so no canonicalisation this module
+   could write can violate it. Building it is what revealed that; under the
+   broken-rule test above it stayed at 0 while 313 codes were being merged. It
+   is kept in ``manifests/mapping-coverage.json`` labelled
+   ``VACUOUS-BY-CONSTRUCTION``, guarding a future Athena vocabulary anomaly
+   rather than this code, and it backs nothing above.
 
 **Coverage is a rate with a stated denominator, and the denominator is codes
 *used*.** ``d_icd_diagnoses`` ships complete at 109,775 rows against 1,472
@@ -214,6 +252,121 @@ ICD_DOTTED_SQL = """
               ELSE code
             END
 """
+
+
+def condition_canonicalisation_cte() -> str:
+    """Each distinct raw ICD code beside the canonical form it rewrites to.
+
+    Separate from :func:`condition_source_cte` because that one drops the raw
+    code once it has canonicalised it, and both collision checks below need to
+    compare the two forms.
+    """
+    cases = " ".join(
+        f"WHEN icd_version::text = '{v}' THEN '{voc}'"
+        for v, voc in ICD_VERSION_TO_VOCABULARY.items()
+    )
+    return f"""
+        WITH raw AS (
+            SELECT DISTINCT icd_code AS code, CASE {cases} END AS voc
+            FROM    mimiciv.diagnoses_icd
+            WHERE   icd_code IS NOT NULL AND icd_code <> ''
+        ),
+        canon AS (
+            SELECT  code                             AS raw_code,
+                    {ICD_DOTTED_SQL.strip()}         AS source_code,
+                    voc                              AS source_vocabulary_id
+            FROM    raw
+        )
+    """
+
+
+def drug_canonicalisation_cte() -> str:
+    """Each distinct raw NDC beside its zero-padded canonical form."""
+    return """
+        WITH canon AS (
+            SELECT DISTINCT
+                    ndc::text                 AS raw_code,
+                    lpad(ndc::text, 11, '0')  AS source_code,
+                    'NDC'                     AS source_vocabulary_id
+            FROM    mimiciv.prescriptions
+            WHERE   ndc IS NOT NULL AND ndc <> 0
+        )
+    """
+
+
+def raw_codes_collapsing_sql(*, canonicalisation_cte: str) -> str:
+    """**The rewrite is injective.** Must be 0. This is the module's real evidence.
+
+    Counts canonical forms that two or more *distinct raw codes* rewrite to. A
+    non-zero result means canonicalisation destroyed information: two codes the
+    source distinguished have been merged, and every row carrying either now maps
+    as though it were the other. That is exactly the failure a similarity match
+    produces — given ``41401`` it has no reason to keep ``414.01`` and ``414.1``
+    apart — so injectivity is what separates notation alignment from guessing.
+
+    **Verified capable of failing**, which is the whole point: against a
+    deliberately broken rule (ICD truncated to three characters) this returns
+    **313**; against the real rule, **0**. Compare
+    :func:`ambiguous_source_concept_sql`, which stayed at 0 under that same
+    broken rule and cannot back any claim here.
+    """
+    return f"""
+        {canonicalisation_cte}
+        SELECT count(*) FROM (
+            SELECT  source_code, source_vocabulary_id
+            FROM    canon
+            GROUP BY 1, 2
+            HAVING  count(DISTINCT raw_code) > 1
+        ) collapsed
+    """
+
+
+def ambiguous_source_concept_sql(*, cdm_schema: str, canonicalisation_cte: str) -> str:
+    """A canonical code identifies exactly one source concept.
+
+    **VACUOUS-BY-CONSTRUCTION for this project, and retained anyway.** The label
+    is the one ``sql/checks/etl_row_level.sql`` uses, and it means the same thing
+    here: the check cannot fail for any input this module could produce, so a
+    zero from it is not evidence of anything.
+
+    Why it cannot fail: ``(concept_code, vocabulary_id)`` is **unique within
+    ICD9CM, ICD10CM and NDC** — 17,564 / 100,035 / 1,302,950 rows against exactly
+    that many distinct codes — so no canonicalisation can make one canonical form
+    match two source concepts. That was discovered by building it: under a
+    deliberately broken rule that merged 313 codes, this check stayed at **0**
+    while :func:`raw_codes_collapsing_sql` reported all 313.
+
+    **What it still guards, which is why it stays:** a future Athena release that
+    duplicates a code within a source vocabulary. Nothing structural forbids it —
+    the only unique index on ``concept`` is on ``concept_id``, and the loaded
+    vocabulary already contains 4 duplicated ``(concept_code, vocabulary_id)``
+    groups, all metadata placeholders (``OMOP generated``). Aimed at one of those
+    this query returns 1, so it works; it simply has nothing to find in the
+    vocabularies this project joins on.
+
+    **It backs no claim in the module docstring.** The evidence there is
+    injectivity. Recorded so that a future reader does not promote a zero from a
+    check that cannot be non-zero into a fact about the mapping — the error this
+    whole passage exists to correct.
+
+    It joins ``concept`` and never ``concept_relationship``, so it cannot drift
+    into counting standard targets, which is a different and legitimately
+    non-zero quantity. ``count(DISTINCT c.concept_id)``, not ``count(*)``: two
+    ``canon`` rows sharing a canonical form would otherwise import the injectivity
+    failure into this number.
+    """
+    return f"""
+        {canonicalisation_cte}
+        SELECT count(*) FROM (
+            SELECT      canon.source_code, canon.source_vocabulary_id
+            FROM        canon
+            JOIN        {cdm_schema}.concept c
+                            ON  c.concept_code  = canon.source_code
+                            AND c.vocabulary_id = canon.source_vocabulary_id
+            GROUP BY 1, 2
+            HAVING      count(DISTINCT c.concept_id) > 1
+        ) ambiguous
+    """
 
 
 def condition_source_cte() -> str:

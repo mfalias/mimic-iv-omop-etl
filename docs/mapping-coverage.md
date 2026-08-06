@@ -35,6 +35,23 @@ Athena download **2026-07-30**. CPT-4 reconstituted: **no** — not needed for v
 | `condition_occurrence` | `mimiciv.diagnoses_icd.icd_code` | ICD9CM, ICD10CM | 4,452 / 4,506 | **98.80%** | 1,451 / 1,474 | **98.44%** |
 | `drug_exposure` | `mimiciv.prescriptions.ndc` | NDC | 15,053 / 15,456 | **97.39%** | 1,228 / 1,249 | **98.32%** |
 
+**Canonicalisation destroys nothing, and this is checked rather than asserted.**
+**0** raw codes collapse onto a shared canonical form, across all codes used in
+both paths. That is what separates notation alignment from a similarity match:
+the failure a heuristic produces here is **information loss** — given `41401` it
+has no reason to keep `414.01` and `414.1` apart, and every row carrying either
+becomes indistinguishable from the other. The check is **verified capable of
+failing**: against a deliberately broken rule (ICD truncated to three characters)
+it reports **313**. This file is not written if it is non-zero.
+
+A second count, `canonical_codes_matching_more_than_one_source_concept`, is
+recorded in the manifest and is **not** evidence — it is
+`VACUOUS-BY-CONSTRUCTION`, since `(concept_code, vocabulary_id)` is unique within
+ICD9CM, ICD10CM and NDC. It guards a future vocabulary anomaly, nothing here.
+*Target*-side cardinality is a third quantity and is not a defect at all: 98 ICD
+codes and 1 NDC code carry more than one standard target, which is the vocabulary
+being specific, and those rows correctly fan out into two tables.
+
 **Row coverage and code coverage answer different questions.** Row coverage
 says how much of the data resolves; code coverage says how much of the
 vocabulary surface does. They diverge when a few very common codes fail, or
