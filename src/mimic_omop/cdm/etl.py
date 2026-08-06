@@ -534,7 +534,11 @@ def observation_period_sql(*, cdm_schema: str, source_schema: str, type_concept_
         )
         SELECT  row_number() OVER (ORDER BY a.subject_id),
                 a.subject_id,
-                MIN(a.admittime)::date,
+                -- Must use the same start expression as visit_occurrence_sql.
+                -- Widening the visit alone would put 14 demo visits before
+                -- their person's observation period — an event outside the
+                -- window that is supposed to contain it, which DQD checks for.
+                MIN(LEAST(a.admittime, COALESCE(a.edregtime, a.admittime)))::date,
                 GREATEST(MAX(a.dischtime)::date, MAX(p.dod)),
                 {type_concept_id}
         FROM        {source_schema}.admissions a
@@ -578,8 +582,12 @@ def visit_occurrence_sql(
                     THEN {ed_arrival_concept_id}
                   ELSE COALESCE(v.concept_id, 0)
                 END,
-                a.admittime::date,
-                a.admittime,
+                -- The visit starts when care started, which for an ED arrival
+                -- is the ED registration, not the inpatient admission. Decided
+                -- 2026-08-06; see observation_period_sql, which must widen with
+                -- this or 14 visits begin before their observation period.
+                LEAST(a.admittime, COALESCE(a.edregtime, a.admittime))::date,
+                LEAST(a.admittime, COALESCE(a.edregtime, a.admittime)),
                 a.dischtime::date,
                 a.dischtime,
                 {type_concept_id},

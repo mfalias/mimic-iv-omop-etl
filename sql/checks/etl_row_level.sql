@@ -123,15 +123,19 @@ INSERT INTO etl_expectations VALUES
  'the pharmacy order start, which precedes formal admission for ED-initiated orders '
  'and follows discharge for take-home scripts. The ETL carries starttime faithfully, '
  'so this is a property of the source, not a load defect. Measured 2026-08-06 at DATE '
- 'granularity: 61 rows across 36 visits, 26 persons.'),
+ 'granularity: 61 rows across 36 visits, 26 persons — re-verified unchanged after '
+ 'visit_start moved to LEAST(admittime, edregtime) the same day, which is the point '
+ 'worth keeping: the ED-registration fix buys nothing at DATE granularity, which is '
+ 'the granularity this criterion names. Its whole gain is at datetime.'),
 
-('temporal_containment_datetime', 'drug_exposure', 301, 'source-data-property',
- 'The same exception at DATETIME granularity: 301 rows across 95 visits. Larger than '
+('temporal_containment_datetime', 'drug_exposure', 255, 'source-data-property',
+ 'The same exception at DATETIME granularity: 255 rows across 85 visits. Larger than '
  'the date figure because most violations are intra-day (median 2.6h before admission) '
  'and vanish when truncated to a date. Both are pinned so neither can drift unnoticed '
- 'behind the other. Partially addressable by modelling — using edregtime as the visit '
- 'start would rescue 52 of the 196 source-level before-admission rows — which is an '
- 'open question, not a fix applied here.'),
+ 'behind the other. WAS 301 across 95 visits until 2026-08-06, when visit_start moved '
+ 'to LEAST(admittime, edregtime): the modelling fix that was open at the time is now '
+ 'applied, and it rescued 46 rows. The DATE figure did not move at all — 61 before and '
+ 'after — because ED registration is almost always the same calendar day.'),
 
 ('death_before_last_event_persons', 'person', 7, 'source-data-property',
  'Patients whose recorded death date precedes their last recorded event. Entirely one '

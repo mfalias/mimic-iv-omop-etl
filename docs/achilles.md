@@ -17,7 +17,7 @@ The empty run did *not* complete: analysis 2004 divides by a patient count that 
 
 1. **100 patients is not a population.** `scale_evidence: none`, as everywhere else in this repo.
 2. **The calendar axis is an artefact of de-identification.** MIMIC relocates each patient's dates into a random future window. In the demo, visit dates span **2110-04-11 to 2201-12-11 — 91 years** — and birth years run **2030 to 2149**. Any Achilles analysis keyed on year or month therefore describes the shifting, not clinical reality.
-3. **Most of the CDM is deliberately empty.** v1 loads 10 tables. Analyses over `cost`, `payer_plan_period`, `provider`, `location`, `care_site`, `note`, `condition_era` and `drug_era` return nothing because those tables are out of scope, not because the data is missing.
+3. **Most of the CDM is deliberately empty.** v1 loads 10 tables.<!-- visit_start moved to LEAST(admittime, edregtime) on 2026-08-06; Achilles was re-run and its classification and loader cross-check were unchanged. --> Analyses over `cost`, `payer_plan_period`, `provider`, `location`, `care_site`, `note`, `condition_era` and `drug_era` return nothing because those tables are out of scope, not because the data is missing.
 
 Point 2 is the dangerous one. An empty result is obviously empty; **a date-shifted trend looks like a finding.** That is why it is labelled rather than dropped.
 
