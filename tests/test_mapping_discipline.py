@@ -16,6 +16,7 @@ pattern actually bites.
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -68,6 +69,35 @@ FORBIDDEN_SQL = (
     " like ",
     " ilike ",
 )
+
+
+CHECKS_DIR = Path(mapping.__file__).resolve().parents[3] / "sql" / "checks"
+
+# Matches a single-quoted SQL string literal, including '' escapes.
+_SQL_STRING = re.compile(r"'(?:[^']|'')*'")
+
+
+def executable_sql(text: str) -> str:
+    """A committed .sql file with comments and string literals removed.
+
+    Both removals are about testing what the pattern list actually means, not
+    about excusing anything:
+
+    * **Line comments** — these files explain the criteria they enforce, and the
+      prose legitimately discusses matching, `LIKE`, and similarity.
+    * **Single-quoted literals** — `'% '` in the forbidden list is a heuristic
+      for pg_trgm's similarity *operator*, which appears between operands. In
+      plpgsql, `%` is also the `RAISE` format placeholder, so every error message
+      in these suites (`'OK — % checks, ...'`) would trip it. That is a pattern
+      collision, not a violation: a percent sign inside a string literal is
+      message text and is never executed as an operator.
+
+    **Dollar-quoted blocks are deliberately NOT stripped.** `$q$ ... $q$` holds
+    real SQL that runs, so it stays in scope — stripping it would hide the one
+    place in these files where a mapping join could actually be written.
+    """
+    without_comments = "\n".join(line.split("--")[0] for line in text.splitlines())
+    return _SQL_STRING.sub("''", without_comments).lower()
 
 
 def _trees() -> list[ast.AST]:
@@ -142,6 +172,39 @@ def test_generated_sql_does_no_string_matching():
     sql = " ".join(statements).lower()
     for bad in FORBIDDEN_SQL:
         assert bad not in sql, f"generated SQL contains {bad!r}"
+
+
+def test_committed_sql_checks_do_no_string_matching():
+    """The hand-written suites in `sql/checks/` are inside the guard too.
+
+    Added 2026-08-06 with `etl_row_level.sql`. The guard reaches generated SQL
+    because it walks the Python that generates it — which leaves committed `.sql`
+    files as the one place a mapping join could be written where nothing would
+    look at it. Nothing does that today, and this is what keeps it that way.
+    """
+    scripts = sorted(CHECKS_DIR.glob("*.sql"))
+    assert scripts, f"no committed check scripts found in {CHECKS_DIR}"
+    for script in scripts:
+        body = executable_sql(script.read_text())
+        for bad in FORBIDDEN_SQL:
+            assert bad not in body, f"{script.name} contains {bad!r} in executable SQL"
+
+
+def test_committed_sql_checks_traverse_no_concept_relationship():
+    """`sql/checks/` must not reimplement the mapping path at all.
+
+    Stronger than the string-matching check and aimed at a different failure: a
+    second `"Maps to"` join would be perfectly correct SQL and still wrong here,
+    because the project's claim is that the mapping is auditable in one place.
+    `etl_row_level.sql` deliberately omits the cardinality and no-silent-drop
+    clauses for exactly this reason and says so in its own header.
+    """
+    for script in sorted(CHECKS_DIR.glob("*.sql")):
+        body = executable_sql(script.read_text())
+        assert "concept_relationship" not in body, (
+            f"{script.name} joins concept_relationship — the mapping path belongs in "
+            "src/mimic_omop/cdm/mapping.py, where the discipline test can see it"
+        )
 
 
 def test_mapping_path_traverses_exactly_one_relationship():
@@ -237,3 +300,32 @@ def test_the_ast_checks_would_catch_a_real_violation(snippet, tmp_path):
 def test_the_sql_check_would_catch_a_real_violation():
     bad = "SELECT * FROM concept WHERE concept_name LIKE '%aspirin%'".lower()
     assert any(b in bad for b in FORBIDDEN_SQL)
+
+
+def test_executable_sql_strips_comments_and_message_text_but_not_running_sql():
+    """The three behaviours the `sql/checks/` guard depends on, each proved.
+
+    Without the third, stripping literals would have hidden the only place in
+    those files where a mapping join can actually be written.
+    """
+    # 1. Prose in a comment is not executable SQL.
+    assert "like" not in executable_sql("-- this explains why LIKE is forbidden\nSELECT 1;")
+
+    # 2. A percent sign in a RAISE message is message text, not pg_trgm's operator.
+    assert "% " not in executable_sql("RAISE NOTICE 'OK — % checks run', n;")
+
+    # 3. Dollar-quoted SQL still runs, so it stays in scope.
+    kept = executable_sql("EXECUTE format($q$ SELECT * FROM concept_relationship $q$);")
+    assert "concept_relationship" in kept
+
+
+def test_the_sql_checks_guard_would_catch_a_planted_violation(tmp_path):
+    """A guard that cannot fail is a formality wearing a pass."""
+    planted = tmp_path / "planted.sql"
+    planted.write_text("SELECT * FROM cdm.concept WHERE concept_name ILIKE 'aspirin%';")
+    body = executable_sql(planted.read_text())
+    assert any(b in body for b in FORBIDDEN_SQL), "guard missed a planted ILIKE"
+
+    joined = tmp_path / "joined.sql"
+    joined.write_text("SELECT 1 FROM cdm.concept_relationship cr WHERE cr.concept_id_1 = 1;")
+    assert "concept_relationship" in executable_sql(joined.read_text())

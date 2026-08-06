@@ -108,6 +108,30 @@ Counts from `manifests/cdm-load.json`. **Counts, not a benchmark** — 100 patie
 
 **Every source row is accounted for**, in exactly one of three states summing to the total — mapped, unmapped-and-named, or excluded by a stated rule. The loader refuses to commit otherwise, and separately asserts that **no row carrying a mappable code produced zero CDM rows**, which is the inner-join-where-a-left-join-belonged failure.
 
+### Row-level correctness, and how much of it is real
+
+`make cdm-checks` runs [`sql/checks/etl_row_level.sql`](sql/checks/etl_row_level.sql) alongside the orphan-FK suite. It answers a different question from the 50-code hand-check: that check verified a source *code* resolves to the right concept, this one asks whether a source *row* became the right target row.
+
+**Every check reports whether it was capable of failing**, and the headline number is deliberately unflattering:
+
+```
+checks_run | capable_of_failing | vacuous | pre_registered_exceptions
+        44 |                 18 |      26 |                         4
+```
+
+**26 of 44 checks could not have failed.** Two reasons, both computed per run rather than asserted in a comment:
+
+- `VACUOUS-BY-CONSTRUCTION` — `diagnoses_icd` carries **no date column**, so every row routed out of it takes its date from the admission, which is also where the visit window comes from. `condition_occurrence`, `observation`, `procedure_occurrence` and `measurement` have date ≡ `visit_start_date` in **100%** of rows. Containment there is arithmetic, not evidence. `drug_exposure` and `device_exposure` have independent dates and are the only real containment evidence in the build.
+- `VACUOUS-BY-CONSTRAINT` — a foreign key already forbids the failure, so the orphan query cannot return non-zero while constraints are applied.
+
+Because the verdict is derived from the data, a future release that gives those tables a date of their own flips them to `REAL` automatically. A comment would have rotted.
+
+**Four pre-registered exceptions**, each named with its mechanism and an **exact** count — 61 and 301 rows for prescription orders outside the admission window (at date and datetime granularity), 7 persons / 56 rows for deaths preceding a last recorded event. The predicate is never loosened; the violations are counted in full. Drift fails the suite **in either direction**, so fixing one of these forces the record to be updated deliberately rather than the exception quietly becoming permanent.
+
+They are classed `source-data-property`, not `sample-artefact` — these are properties of how MIMIC records prescription times and will persist at full scale, so filing them with the sample distortions would falsely predict that more data fixes them.
+
+**Two clauses of the criterion are not in this suite, and it says so in its own output.** Cardinality accounting and no-silent-drops both need the `"Maps to"` join, and a copy of that join in a `.sql` file would be a mapping path outside the guard that walks the Python generating it. Both are enforced at load time by `make cdm-load`, which refuses to commit a load that fails them.
+
 **Race, ethnicity and visit type have no source code to join through.** They come from [`config/source-to-concept.yaml`](config/source-to-concept.yaml), which maps MIMIC's categorical values to **existing** standard concepts, one examinable entry at a time, with values that have no defensible target left at `0` and named. It mints no concept — the loader verifies that against the vocabulary before writing a row. `gender` is deliberately absent from it: `M`/`F` are concept codes in the `Gender` vocabulary, so the ETL joins for them. **This is not the curated lab crosswalk this project declines** — that one would mint 1,401 custom concepts for a source vocabulary that has no `"Maps to"` path at all, and labs stay deferred.
 
 ## Swapping in full MIMIC-IV
