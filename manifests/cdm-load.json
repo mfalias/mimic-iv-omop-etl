@@ -1,0 +1,47 @@
+{
+  "cdm_version": "5.4",
+  "mimic_version": "2.2",
+  "scale_evidence": "none",
+  "hosp_only_admissions": "untested-on-demo",
+  "note": "Row counts for the 100-patient demo. Counts, not a benchmark: nothing here evidences volume, throughput or ingest time.",
+  "routing": "Rows route by the TARGET concept's domain_id, not by the source table. Target rows exceed source rows because a code whose Maps to targets span two domains is written to both. That is the design, not a double-count.",
+  "measurement_is_not_lab_coverage": "measurement is non-empty because diagnosis codes route into it. No labevents row is read: MIMIC-IV v2.2 d_labitems carries no lab code, only free text.",
+  "tables": {
+    "person": 100,
+    "observation_period": 100,
+    "visit_occurrence": 275,
+    "death": 31,
+    "condition_occurrence": 3824,
+    "observation": 817,
+    "procedure_occurrence": 36,
+    "measurement": 33,
+    "drug_exposure": 15128,
+    "device_exposure": 9
+  },
+  "accounting": {
+    "diagnoses_icd": {
+      "source_rows": 4506,
+      "mapped": 4452,
+      "unmapped_and_named": 54,
+      "excluded_no_code": 0,
+      "accounts_for_every_row": true,
+      "target_rows_written": 4710,
+      "fan_out_across_domains": 33,
+      "fan_out_within_domain": 225,
+      "source_row_by_target_domain_pairs": 4485,
+      "silent_drops": 0
+    },
+    "prescriptions": {
+      "source_rows": 18087,
+      "mapped": 15053,
+      "unmapped_and_named": 403,
+      "excluded_no_code": 2631,
+      "accounts_for_every_row": true,
+      "target_rows_written": 15137,
+      "fan_out_across_domains": 0,
+      "fan_out_within_domain": 84,
+      "source_row_by_target_domain_pairs": 15053,
+      "silent_drops": 0
+    }
+  }
+}

@@ -7,7 +7,7 @@ An ETL that transforms MIMIC-IV critical-care data into the **OMOP Common Data M
 >
 > **What 100 patients cannot evidence, and what this repo therefore does not claim:**
 > - **Scale.** No claim is made about volume, throughput, ingest time, or query performance. Run records carry `scale_evidence: none`.
-> - **Hospital-only admissions.** All 100 demo patients have at least one ICU stay, while full MIMIC-IV is majority hospital-only. That code path is covered by a synthetic fixture and flagged `hosp_only_admissions: untested-on-demo` — defended, not merely disclosed.
+> - **Hospital-only admissions.** All 100 demo patients have at least one ICU stay, while full MIMIC-IV is majority hospital-only. Run records carry `hosp_only_admissions: untested-on-demo`. ~~That code path is covered by a synthetic fixture — defended, not merely disclosed.~~ **Corrected 2026-08-06: no such fixture exists, and in v1 there is no branch for it to defend.** `visit_occurrence` and `observation_period` derive from `admissions` alone and never read `icustays`, because ICU stays are `visit_detail` in CDM 5.4 and v1 does not load that table. So the disclosure is currently the whole of the guard. Whether the guard is restated for what v1 actually does, or the derivation is widened to give it a branch, is open and recorded as such — a fixture written now would pass without exercising anything, and *better for a criterion to be true than met*.
 >
 > Moving to full MIMIC-IV is a **configuration change**, by design — see [Swapping in full MIMIC-IV](#swapping-in-full-mimic-iv).
 
@@ -72,7 +72,43 @@ So **lab mapping is deferred rather than attempted and failed** — a domain shi
 
 Read the two together: **`measurement` is in scope, and lab coverage is zero by decision.** Both are true, and the second is the one this section is about.
 
-*Scope, not state: **the CDM currently holds 0 rows in every domain** — the load is the next milestone and has not run. This section describes what v1 maps, not what has been written.*
+~~*Scope, not state: **the CDM currently holds 0 rows in every domain** — the load is the next milestone and has not run.*~~ **The load ran 2026-08-06** — see [Building the CDM](#building-the-cdm) for what it wrote. `measurement` holds **33 rows, none of them a lab result**.
+
+## Building the CDM
+
+```bash
+make cdm-ddl STEPS=ddl,primary_keys      # empty shell
+make cdm-source                          # the CDM's own metadata row
+.venv/bin/python scripts/load_vocabulary.py
+make cdm-load                            # the ten v1 tables
+make cdm-checks                          # orphan foreign keys
+make cdm-ddl STEPS=constraints NO_RECREATE=1
+```
+
+**The order is the design.** Constraints go last because most of the CDM's foreign keys point at `CONCEPT`, so the load runs in a window where they are not yet enforced — and `make cdm-checks` is the pre-flight for that window, naming every column and row count involved instead of surfacing one opaque `ALTER TABLE` error. `make cdm-load` writes parents before children regardless, so the suite finds nothing because the design is right rather than because nothing was examined.
+
+**v1 is ten tables**, and rows route by the **target concept's** `domain_id` rather than by the table they came from — so `diagnoses_icd` feeds four tables and `prescriptions` feeds two:
+
+| table | rows | source |
+|---|---:|---|
+| `person` | 100 | `patients` + `admissions` |
+| `observation_period` | 100 | derived from admission spans |
+| `visit_occurrence` | 275 | `admissions` |
+| `death` | 31 | `patients.dod` |
+| `condition_occurrence` | 3,824 | `diagnoses_icd`, `Condition` targets |
+| `observation` | 817 | `diagnoses_icd`, `Observation` targets |
+| `procedure_occurrence` | 36 | `diagnoses_icd`, `Procedure` targets |
+| `measurement` | 33 | `diagnoses_icd`, `Measurement` targets — **not labs** |
+| `drug_exposure` | 15,128 | `prescriptions`, `Drug` targets |
+| `device_exposure` | 9 | `prescriptions`, `Device` targets |
+
+Counts from `manifests/cdm-load.json`. **Counts, not a benchmark** — 100 patients evidence nothing about throughput.
+
+**Target rows exceed source rows, and that is the design rather than a double-count.** 4,506 diagnosis rows produce 4,710 CDM rows: a source code with several `"Maps to"` targets correctly becomes several rows, and 33 rows whose targets span two domains are written to both tables. No precedence rule is applied — ranking one standard concept above another is a judgement this project has no basis for. The manifest reports the two fan-outs separately (`fan_out_across_domains`, `fan_out_within_domain`) because they are different quantities.
+
+**Every source row is accounted for**, in exactly one of three states summing to the total — mapped, unmapped-and-named, or excluded by a stated rule. The loader refuses to commit otherwise, and separately asserts that **no row carrying a mappable code produced zero CDM rows**, which is the inner-join-where-a-left-join-belonged failure.
+
+**Race, ethnicity and visit type have no source code to join through.** They come from [`config/source-to-concept.yaml`](config/source-to-concept.yaml), which maps MIMIC's categorical values to **existing** standard concepts, one examinable entry at a time, with values that have no defensible target left at `0` and named. It mints no concept — the loader verifies that against the vocabulary before writing a row. `gender` is deliberately absent from it: `M`/`F` are concept codes in the `Gender` vocabulary, so the ETL joins for them. **This is not the curated lab crosswalk this project declines** — that one would mint 1,401 custom concepts for a source vocabulary that has no `"Maps to"` path at all, and labs stay deferred.
 
 ## Swapping in full MIMIC-IV
 

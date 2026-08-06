@@ -20,9 +20,14 @@ from pathlib import Path
 
 import pytest
 
-from mimic_omop.cdm import mapping
+from mimic_omop.cdm import etl, mapping
 
-MODULE_PATH = Path(mapping.__file__)
+# Both modules are mapping path. `etl` joins through mapping.maps_to_join rather
+# than writing its own join, but it is walked anyway: the guard has to cover the
+# module that *could* introduce a second join, not only the one that currently
+# does not. Added 2026-08-06 with the load — a guard whose coverage does not move
+# with the code stops guarding the moment the code moves.
+MODULE_PATHS = (Path(mapping.__file__), Path(etl.__file__))
 
 # Names that would constitute string matching in the mapping path. Includes the
 # stdlib's own fuzzy matcher, the usual third-party suspects, and the SQL
@@ -65,26 +70,42 @@ FORBIDDEN_SQL = (
 )
 
 
-def _tree() -> ast.AST:
-    return ast.parse(MODULE_PATH.read_text())
+def _trees() -> list[ast.AST]:
+    return [ast.parse(p.read_text()) for p in MODULE_PATHS]
 
 
 def test_mapping_module_imports_no_similarity_library():
-    for node in ast.walk(_tree()):
-        if isinstance(node, ast.Import):
-            for a in node.names:
-                assert a.name.split(".")[0] not in FORBIDDEN_IMPORTS, a.name
-        elif isinstance(node, ast.ImportFrom):
-            assert (node.module or "").split(".")[0] not in FORBIDDEN_IMPORTS, node.module
+    for tree in _trees():
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for a in node.names:
+                    assert a.name.split(".")[0] not in FORBIDDEN_IMPORTS, a.name
+            elif isinstance(node, ast.ImportFrom):
+                assert (node.module or "").split(".")[0] not in FORBIDDEN_IMPORTS, node.module
 
 
 def test_mapping_module_calls_no_similarity_function():
-    for node in ast.walk(_tree()):
-        if not isinstance(node, ast.Call):
-            continue
-        fn = node.func
-        name = fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", None)
-        assert name not in FORBIDDEN_CALLS, f"{name} is a string-similarity call"
+    for tree in _trees():
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            fn = node.func
+            name = fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", None)
+            assert name not in FORBIDDEN_CALLS, f"{name} is a string-similarity call"
+
+
+def test_the_load_does_not_write_a_second_mapping_join():
+    """The ETL must join through the mapping module, not reimplement it.
+
+    Counted rather than asserted by inspection: every ``"Maps to"`` traversal in
+    the load's generated SQL comes from ``mapping.maps_to_join``, so the literal
+    appears exactly as many times as that helper was called. A hand-written join
+    would raise the count without raising the helper's.
+    """
+    routed = etl.routed_cte(cdm_schema="cdm", source="dx")
+    assert routed.count("relationship_id") == 1
+    assert f"'{mapping.MAPS_TO}'" in routed
+    assert mapping.maps_to_join(cdm_schema="cdm", source="dx").strip() in routed
 
 
 def test_generated_sql_does_no_string_matching():
@@ -95,13 +116,30 @@ def test_generated_sql_does_no_string_matching():
     mode the criterion exists to prevent, and the one a Python-only AST check
     would miss.
     """
-    sql = " ".join(
-        [
-            mapping.maps_to_sql(cdm_schema="cdm"),
-            mapping.condition_source_cte(),
-            mapping.drug_source_cte(),
-        ]
-    ).lower()
+    statements = [
+        mapping.maps_to_sql(cdm_schema="cdm"),
+        mapping.condition_source_cte(),
+        mapping.drug_source_cte(),
+        # The load's SQL is checked too. It is the larger surface: four routed
+        # INSERTs, two source CTEs and the accounting, all generated.
+        etl.diagnosis_source_cte(source_schema="mimiciv"),
+        etl.prescription_source_cte(source_schema="mimiciv"),
+        etl.person_sql(cdm_schema="cdm", source_schema="mimiciv"),
+        etl.observation_period_sql(cdm_schema="cdm", source_schema="mimiciv", type_concept_id=0),
+        etl.visit_occurrence_sql(cdm_schema="cdm", source_schema="mimiciv", type_concept_id=0),
+        etl.death_sql(cdm_schema="cdm", source_schema="mimiciv", type_concept_id=0),
+        *(
+            etl.routed_insert_sql(
+                cdm_schema="cdm", source_schema="mimiciv", target=t, type_concept_id=0
+            )
+            for t in etl.ROUTED_TARGETS
+        ),
+        *(
+            etl.accounting_sql(cdm_schema="cdm", source_schema="mimiciv", which=w)
+            for w in ("diagnosis", "prescription")
+        ),
+    ]
+    sql = " ".join(statements).lower()
     for bad in FORBIDDEN_SQL:
         assert bad not in sql, f"generated SQL contains {bad!r}"
 

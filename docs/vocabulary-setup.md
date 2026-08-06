@@ -26,9 +26,13 @@ Once approved, sign in and take the **API key** from **https://uts.nlm.nih.gov/u
 > This note originally read *"CPT-4 and HCPCS reach the CDM only through
 > `procedure_occurrence`, and that domain is not in the v1 set"*. That reason no
 > longer holds: routing by target `domain_id` put `procedure_occurrence` and
-> `measurement` into v1, so the set is **eight domains** — `person`,
-> `observation_period`, `visit_occurrence`, `condition_occurrence`,
-> `drug_exposure`, `death`, `procedure_occurrence`, `measurement`. **You still
+> `measurement` into v1, so the set is ~~**eight domains**~~ **ten tables**
+> (corrected 2026-08-06 — the list below omitted `observation`, which the same
+> routing rule sends 248 codes / 812 rows into, and `device_exposure` was
+> settled separately the same day) — `person`, `observation_period`,
+> `visit_occurrence`, `condition_occurrence`, `drug_exposure`, `death`,
+> `procedure_occurrence`, `measurement`, **`observation`**,
+> **`device_exposure`**. **You still
 > do not need the key**, because the `procedure_occurrence` rows v1 writes come
 > from ICD *diagnosis* codes by domain routing, not from CPT-4 or HCPCS. Lab
 > mapping remains deferred and `measurement`'s rows likewise arrive from

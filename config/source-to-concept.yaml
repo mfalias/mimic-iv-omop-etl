@@ -1,0 +1,246 @@
+# Source-to-concept crosswalk for CDM-required categorical fields.
+#
+# WHY THIS FILE EXISTS, AND WHY IT IS NOT THE CROSSWALK THIS PROJECT REJECTED
+# ---------------------------------------------------------------------------
+# CDM 5.4 makes person.race_concept_id, person.ethnicity_concept_id and
+# visit_occurrence.visit_concept_id NOT NULL. None of the three has a source
+# code to join through concept_relationship "Maps to": MIMIC's `race` column is
+# free text, there is no ethnicity column at all, and `admission_type` is a set
+# of MIMIC-specific strings. That is structurally the same problem as labs.
+#
+# On 2026-07-30 this project REJECTED adopting the reference ETL's 1,401-row
+# lab crosswalk. This file is permitted by a decision of 2026-08-06 on three
+# grounds, ALL of which must hold — if any stops holding, this file becomes the
+# thing that decision distinguishes itself from:
+#
+#   1. NO CONCEPT IS MINTED. Every concept_id below already exists in the
+#      loaded Athena vocabulary and is standard (verified by query, and pinned
+#      by tests/test_etl.py, which re-derives every id from cdm.concept).
+#   2. EVERY ENTRY IS EXAMINABLE. ~30 categorical enumerations a reader checks
+#      one at a time, against 1,401 free-text label matches that could only be
+#      trusted wholesale.
+#   3. THE FIELD IS CDM-REQUIRED, NOT A SOURCE VOCABULARY. The no-string-
+#      matching criterion governs source vocabularies — ICD, NDC — where a
+#      "Maps to" path exists and reaching for anything else would be a choice.
+#      No such path exists here for any implementation, which is why OMOP
+#      carries a source-to-concept-map convention at all.
+#
+# THE SCOPE LIMIT IS THE LOAD-BEARING PART. A crosswalk is permitted ONLY for a
+# CDM-required categorical field with no "Maps to" path. It is NEVER permitted
+# for a source vocabulary that has one — that would reopen the labs decision by
+# the back door. LABS STAY DEFERRED.
+#
+# `gender` is deliberately absent: M/F resolve through the Gender vocabulary to
+# 8507/8532 as a genuine code lookup, so the ETL joins for it rather than
+# reading a crosswalk. A crosswalk entry where a join exists would be exactly
+# the substitution this file's scope limit forbids.
+#
+# concept_id 0 is OMOP's own "No matching concept". It is used where no
+# defensible target exists, never as a shortcut, and every 0 carries its reason
+# below. Rows landing on 0 keep their *_source_value, so the decision is
+# re-derivable and disputable by someone who did not run the ETL.
+
+# ---------------------------------------------------------------------------
+# person.race_concept_id  <-  mimiciv.admissions.race
+# ---------------------------------------------------------------------------
+# The `race` column mixes race, ethnicity and nationality. Only the race
+# assertion is taken here; the ethnicity assertion is taken separately below,
+# from the same column, and the two are independent readings of one field.
+race:
+  source: mimiciv.admissions.race
+  target_field: person.race_concept_id
+  # A patient may be admitted more than once with different values recorded.
+  # 4 of 100 demo subjects are, verified 2026-08-06. The rule is stated rather
+  # than left to row order: take the value on the MOST RECENT admission by
+  # admittime, tie-broken on hadm_id so the load is deterministic.
+  multiple_values_rule: most_recent_admission
+  map:
+    - source_value: "WHITE"
+      concept_id: 8527
+      why: "Direct assertion of the OMOP Race concept 'White'."
+    - source_value: "WHITE - BRAZILIAN"
+      concept_id: 8527
+      why: "Race asserted as White; 'Brazilian' is nationality, which OMOP's Race domain does not model."
+    - source_value: "WHITE - OTHER EUROPEAN"
+      concept_id: 8527
+      why: "Race asserted as White; 'Other European' is nationality, not a Race concept."
+    - source_value: "BLACK/AFRICAN AMERICAN"
+      concept_id: 8516
+      why: "Direct assertion of the OMOP Race concept 'Black or African American'."
+    - source_value: "BLACK/CAPE VERDEAN"
+      concept_id: 8516
+      why: "Race asserted as Black; 'Cape Verdean' is nationality, not a Race concept."
+    - source_value: "HISPANIC OR LATINO"
+      concept_id: 0
+      why: "Hispanic/Latino is an ETHNICITY in OMOP, not a race. This value asserts no race, so inventing one would fabricate an attribute the source never recorded. Carried to ethnicity below."
+    - source_value: "HISPANIC/LATINO - CUBAN"
+      concept_id: 0
+      why: "As above — asserts ethnicity and national origin, no race."
+    - source_value: "HISPANIC/LATINO - SALVADORAN"
+      concept_id: 0
+      why: "As above — asserts ethnicity and national origin, no race."
+    - source_value: "HISPANIC/LATINO - PUERTO RICAN"
+      concept_id: 0
+      why: "As above — asserts ethnicity and national origin, no race."
+    - source_value: "PORTUGUESE"
+      concept_id: 0
+      why: "Nationality, not a race. Mapping it to White would be an inference about ancestry the source does not make — the exact class of guess this project declines elsewhere."
+    - source_value: "OTHER"
+      concept_id: 0
+      why: "Explicitly not one of the recorded categories. No target exists."
+    - source_value: "UNKNOWN"
+      concept_id: 0
+      why: "Absence of information, recorded as such."
+    - source_value: "UNABLE TO OBTAIN"
+      concept_id: 0
+      why: "Absence of information, recorded as such."
+    - source_value: "PATIENT DECLINED TO ANSWER"
+      concept_id: 0
+      why: "Refusal is not a missing value to be imputed; it is recorded and left unmapped."
+
+# ---------------------------------------------------------------------------
+# person.ethnicity_concept_id  <-  mimiciv.admissions.race
+# ---------------------------------------------------------------------------
+# OMOP's Ethnicity domain has exactly two concepts: Hispanic or Latino, and Not
+# Hispanic or Latino. MIMIC has no ethnicity column, so the only signal is the
+# race column's Hispanic values.
+#
+# EVERY NON-HISPANIC VALUE MAPS TO 0, NOT TO 'Not Hispanic or Latino'. This is
+# the important call in this file. 'WHITE' does not assert that the patient is
+# not Hispanic — it asserts a race and is silent on ethnicity. Writing
+# 38003564 would manufacture a negative assertion the source never made, on 251
+# of 275 admissions. Silence is not a negative finding; the same reading this
+# project applied to docs/licensing.md's silence on aggregates.
+ethnicity:
+  source: mimiciv.admissions.race
+  target_field: person.ethnicity_concept_id
+  multiple_values_rule: most_recent_admission
+  map:
+    - source_value: "HISPANIC OR LATINO"
+      concept_id: 38003563
+      why: "Direct assertion of the OMOP Ethnicity concept 'Hispanic or Latino'."
+    - source_value: "HISPANIC/LATINO - CUBAN"
+      concept_id: 38003563
+      why: "Asserts Hispanic/Latino ethnicity; national origin is not modelled in the Ethnicity domain."
+    - source_value: "HISPANIC/LATINO - SALVADORAN"
+      concept_id: 38003563
+      why: "As above."
+    - source_value: "HISPANIC/LATINO - PUERTO RICAN"
+      concept_id: 38003563
+      why: "As above."
+    - source_value: "WHITE"
+      concept_id: 0
+      why: "Asserts a race and is silent on ethnicity. 'Not Hispanic' would be an inference, not a record."
+    - source_value: "WHITE - BRAZILIAN"
+      concept_id: 0
+      why: "Silent on ethnicity. Note Brazilian is not Hispanic under the OMB definition anyway, so even the inference would be contested."
+    - source_value: "WHITE - OTHER EUROPEAN"
+      concept_id: 0
+      why: "Silent on ethnicity."
+    - source_value: "BLACK/AFRICAN AMERICAN"
+      concept_id: 0
+      why: "Silent on ethnicity."
+    - source_value: "BLACK/CAPE VERDEAN"
+      concept_id: 0
+      why: "Silent on ethnicity."
+    - source_value: "PORTUGUESE"
+      concept_id: 0
+      why: "Silent on ethnicity. Portugal is not a Spanish-speaking country and Portuguese is not Hispanic under the OMB definition."
+    - source_value: "OTHER"
+      concept_id: 0
+      why: "Silent on ethnicity."
+    - source_value: "UNKNOWN"
+      concept_id: 0
+      why: "Absence of information."
+    - source_value: "UNABLE TO OBTAIN"
+      concept_id: 0
+      why: "Absence of information."
+    - source_value: "PATIENT DECLINED TO ANSWER"
+      concept_id: 0
+      why: "Refusal, recorded and left unmapped."
+
+# ---------------------------------------------------------------------------
+# visit_occurrence.visit_concept_id  <-  mimiciv.admissions.admission_type
+# ---------------------------------------------------------------------------
+# Every row in `admissions` is a hospital admission, so the floor is 9201
+# Inpatient Visit. The only distinction this crosswalk draws beyond that is
+# whether the admission arrived through the emergency department, which MIMIC
+# states in admission_type and which OMOP models as 262 Emergency Room and
+# Inpatient Visit.
+#
+# WHAT THIS CROSSWALK DELIBERATELY DOES NOT DO: it does not consult `icustays`,
+# and no visit is typed 32037 Intensive Care. ICU stays are visit_detail in CDM
+# 5.4, and visit_detail is not a v1 table. See the note in the project plan —
+# this is what leaves the hosp_only_admissions guard with no branch to defend
+# in v1, which is raised as open rather than quietly satisfied.
+visit:
+  source: mimiciv.admissions.admission_type
+  target_field: visit_occurrence.visit_concept_id
+  map:
+    - source_value: "EW EMER."
+      concept_id: 262
+      why: "Emergency-ward arrival admitted to hospital — the ER-and-inpatient combination OMOP models explicitly."
+    - source_value: "EU OBSERVATION"
+      concept_id: 262
+      why: "Emergency-unit observation on a record that is nevertheless a hospital admission; ER contact plus inpatient stay."
+    - source_value: "DIRECT EMER."
+      concept_id: 9201
+      why: "Emergency admission that bypasses the ER — direct to an inpatient bed, so no ER encounter to record."
+    - source_value: "URGENT"
+      concept_id: 9201
+      why: "Urgent inpatient admission, no emergency-department contact asserted."
+    - source_value: "ELECTIVE"
+      concept_id: 9201
+      why: "Planned inpatient admission."
+    - source_value: "SURGICAL SAME DAY ADMISSION"
+      concept_id: 9201
+      why: "Same-day surgical admission; still an inpatient admission record in MIMIC, not an outpatient encounter."
+    - source_value: "OBSERVATION ADMIT"
+      concept_id: 9201
+      why: "Admitted for observation to an inpatient bed."
+    - source_value: "DIRECT OBSERVATION"
+      concept_id: 9201
+      why: "Observation admission arriving directly, no ER contact asserted."
+    - source_value: "AMBULATORY OBSERVATION"
+      concept_id: 9201
+      why: "Recorded in `admissions`, so it is a hospital admission record. Typing it 9202 Outpatient Visit would contradict the table it came from; the ambulatory character is preserved in visit_source_value."
+
+# ---------------------------------------------------------------------------
+# Type concepts — provenance of the row, not its clinical content.
+# ---------------------------------------------------------------------------
+# Every clinical CDM table has a NOT NULL *_type_concept_id saying where the row
+# came from. These are one value per source table rather than a per-value
+# crosswalk, and each names the MIMIC table it describes.
+type_concepts:
+  diagnoses_icd:
+    concept_id: 32821
+    concept_name: "EHR billing record"
+    applies_to: [condition_occurrence, observation, procedure_occurrence, measurement]
+    why: >-
+      MIMIC's diagnoses_icd holds ICD codes assigned for billing at the end of
+      an admission. It is administrative coding, not a clinician-maintained
+      problem list, and typing it as one would overstate what the row evidences.
+      All four routed domains inherit it because they are the same source rows
+      routed by target domain.
+  prescriptions:
+    concept_id: 32838
+    concept_name: "EHR prescription"
+    applies_to: [drug_exposure, device_exposure]
+    why: >-
+      prescriptions is the order table. Administration is recorded separately in
+      emar, which v1 does not read, so 32818 'EHR administration record' would
+      claim the drug reached the patient — which these rows do not establish.
+  admissions:
+    concept_id: 32827
+    concept_name: "EHR encounter record"
+    applies_to: [visit_occurrence]
+    why: "One row per hospital encounter, which is what this type concept names."
+  derived:
+    concept_id: 32817
+    concept_name: "EHR"
+    applies_to: [observation_period, death]
+    why: >-
+      observation_period is derived from admission spans rather than read from a
+      source record, and death comes from patients.dod. Neither has a more
+      specific record type that is true of it, and the generic EHR concept is
+      the honest choice over a specific one that would be wrong.

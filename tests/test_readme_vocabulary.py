@@ -39,12 +39,41 @@ CONFIG = ROOT / "config" / "config.yaml"
 # the header (`| vocabulary | version |`) and the separator never match.
 VOCAB_ROW = re.compile(r"^\|\s*`([A-Za-z0-9_]+)`\s*\|\s*(.+?)\s*\|\s*$")
 
+# The table's own header. Rows are collected only after it, and only until the
+# table ends.
+#
+# SCOPED TO THE HEADER ON 2026-08-06, after this test caught a real false
+# positive: the README gained a CDM row-count table whose first cell is also a
+# backticked identifier (`| `condition_occurrence` | 3,824 | ... |`), and the
+# unscoped parser swept all ten rows in and reported them as vocabularies. The
+# file's own self-test already said "prose tables elsewhere in the README must
+# not be swept in" — it guarded only against rows *without* a backticked name,
+# which is not the same thing.
+#
+# Scoping narrows what the parser reads, not what it asserts: every row of the
+# real table is still compared to config, and a missing or extra row inside the
+# table still fails. If the header is ever renamed the parser finds nothing,
+# which fails loudly against a six-entry config rather than passing quietly.
+VOCAB_HEADER = re.compile(r"^\|\s*vocabulary\s*\|\s*version\s*\|\s*$", re.IGNORECASE)
+
 
 def readme_vocabulary_table(text: str | None = None) -> dict[str, str]:
-    """Every backticked-name table row in the README, as name -> version."""
+    """The vocabulary table's rows, as name -> version.
+
+    Only rows belonging to the table introduced by ``| vocabulary | version |``.
+    """
     body = README.read_text() if text is None else text
     found: dict[str, str] = {}
+    in_table = False
     for line in body.splitlines():
+        if VOCAB_HEADER.match(line):
+            in_table = True
+            continue
+        if not in_table:
+            continue
+        if not line.lstrip().startswith("|"):
+            in_table = False
+            continue
         m = VOCAB_ROW.match(line)
         if m:
             found[m.group(1)] = m.group(2)
@@ -111,12 +140,40 @@ def test_parser_ignores_header_and_separator() -> None:
 
 def test_parser_ignores_rows_without_a_backticked_name() -> None:
     """Prose tables elsewhere in the README must not be swept in."""
-    table = "| Tables | 39 |\n| Primary keys | 28 |\n"
+    table = "| vocabulary | version |\n|---|---|\n| Tables | 39 |\n| Primary keys | 28 |\n"
     assert readme_vocabulary_table(table) == {}
+
+
+def test_parser_ignores_a_backticked_table_that_is_not_the_vocabulary_table() -> None:
+    """The real false positive that scoped this parser, exercised directly.
+
+    The CDM row-count table's first cell is a backticked identifier too. Before
+    scoping, all ten of its rows were reported as vocabulary versions.
+    """
+    other = (
+        "| table | rows | source |\n"
+        "|---|---:|---|\n"
+        "| `condition_occurrence` | 3,824 | `diagnoses_icd` |\n"
+        "| `measurement` | 33 | not labs |\n"
+    )
+    assert readme_vocabulary_table(other) == {}
+    # ...and it is still found when it IS the vocabulary table.
+    assert readme_vocabulary_table("| vocabulary | version |\n|---|---|\n| `LOINC` | 2.80 |\n") == {
+        "LOINC": "2.80"
+    }
+
+
+def test_parser_stops_at_the_end_of_the_table() -> None:
+    """A later table must not be absorbed into an earlier one."""
+    text = (
+        "| vocabulary | version |\n|---|---|\n| `LOINC` | 2.80 |\n"
+        "\nsome prose\n\n| table | rows |\n|---|---|\n| `person` | 100 |\n"
+    )
+    assert readme_vocabulary_table(text) == {"LOINC": "2.80"}
 
 
 def test_parser_detects_a_changed_version() -> None:
     """The failure this file exists to catch, exercised directly."""
-    tampered = readme_vocabulary_table("| `LOINC` | LOINC 9.99 |\n")
-    assert tampered == {"LOINC": "LOINC 9.99"}
+    tampered = readme_vocabulary_table("| vocabulary | version |\n|---|---|\n| `LOINC` | 9.99 |\n")
+    assert tampered == {"LOINC": "9.99"}
     assert tampered != {"LOINC": config_vocabulary()["key_versions"]["LOINC"]}

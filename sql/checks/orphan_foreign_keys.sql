@@ -113,3 +113,54 @@ SELECT count(*)                                        AS foreign_keys_checked,
        count(*) FILTER (WHERE orphan_rows > 0)         AS keys_with_orphans,
        coalesce(sum(orphan_rows), 0)                   AS total_orphan_rows
 FROM orphan_fk_results;
+
+-- THE SUITE MUST EXIT NON-ZERO WHEN IT FAILS, AND WHEN IT CHECKED NOTHING.
+-- Both were added 2026-08-06, after the first populated run, because the file
+-- as written could not fail:
+--
+--   1. ORPHANS DID NOT FAIL IT. The query above prints offending rows and
+--      returns success. The criterion this suite answers to says "verified by
+--      the committed suite EXITING NON-ZERO and naming the offending table and
+--      column" — printing is not exiting.
+--
+--   2. CHECKING ZERO KEYS READ AS A PASS, which is worse. This suite builds its
+--      checks from pg_constraint, so in the window it was explicitly designed
+--      for -- constraints not yet applied -- it enumerates nothing and reports
+--      "0 orphan rows". The first populated run reported
+--      "foreign_keys_checked: 0" beside "total_orphan_rows: 0", and only the
+--      first number says the second means anything. A guard that cannot
+--      distinguish "nothing wrong" from "nothing looked at" is not a guard.
+--
+-- Point 2 is a limit, not a fix: this file still cannot serve as the pre-flight
+-- in the unconstrained window, because the definitions it needs are not in the
+-- database yet. Making it parse the committed constraints DDL instead is raised
+-- in the project plan, not done here. What is closed is that the vacuous run
+-- now fails loudly instead of passing quietly.
+DO $$
+DECLARE
+    checked bigint;
+    orphans bigint;
+    keys    bigint;
+BEGIN
+    SELECT count(*), count(*) FILTER (WHERE orphan_rows > 0), coalesce(sum(orphan_rows), 0)
+      INTO checked, keys, orphans
+      FROM orphan_fk_results;
+
+    IF checked = 0 THEN
+        RAISE EXCEPTION
+            'CHECKED ZERO FOREIGN KEYS. This suite reads pg_constraint, so it '
+            'enumerates nothing until the constraints step has run. A zero-orphan '
+            'result here means nothing was examined, not that nothing is wrong. '
+            'Apply constraints (make cdm-ddl STEPS=indices,constraints NO_RECREATE=1) '
+            'and re-run.';
+    END IF;
+
+    IF orphans > 0 THEN
+        RAISE EXCEPTION
+            'ORPHAN FOREIGN KEYS: % row(s) across % of % key(s) checked. Offending '
+            'table, columns and parent are named in the result above.',
+            orphans, keys, checked;
+    END IF;
+
+    RAISE NOTICE 'OK — % foreign keys checked, 0 orphan rows.', checked;
+END $$;

@@ -2,7 +2,7 @@ PY := .venv/bin/python
 PIP := .venv/bin/pip
 
 .PHONY: venv fetch verify gate load test lint typecheck check schema-spec clean-artifacts \
-        cdm-verify cdm-ddl cdm-checks r-install dqd achilles
+        cdm-verify cdm-ddl cdm-source cdm-load cdm-checks test-count preflight r-install dqd achilles
 
 venv:
 	python3 -m venv .venv
@@ -51,6 +51,14 @@ cdm-ddl:
 ## cdm_version_concept_id carries a foreign key into an empty CONCEPT table.
 cdm-source:
 	$(PY) -m mimic_omop.cdm.source --cdm-release-date $(shell date +%F)
+
+## Load the ten v1 CDM tables from the mimiciv staging schema. Runs in the
+## window where foreign keys are NOT yet applied — see cdm-checks, which is the
+## pre-flight for that window, and src/mimic_omop/cdm/etl.py for why the order
+## is what it is. Re-runnable: it truncates children first and rebuilds.
+##   make cdm-load DRY_RUN=1     # build, check, roll back, keep nothing
+cdm-load:
+	$(PY) -m mimic_omop.cdm.etl $(if $(DRY_RUN),--dry-run,)
 
 ## Orphan foreign-key suite. A stranger runs this against their own build.
 cdm-checks:

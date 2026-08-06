@@ -48,11 +48,21 @@ Both a row-weighted and a distinct-code rate are reported, because they answer
 different questions: row-weighted says how much of the data maps, distinct says
 how much of the vocabulary surface is covered.
 
-v1 maps eight domains (six until 2026-08-04). Rows route by the **target**
-concept's ``domain_id``, not by the source table, so ``diagnoses_icd`` feeds
-``condition_occurrence``, ``observation``, ``procedure_occurrence`` and
-``measurement``. A code whose targets span two domains is written to both;
-there is no precedence rule.
+v1 loads **ten CDM tables** (six until 2026-08-04, stated as eight until
+2026-08-06). Rows route by the **target** concept's ``domain_id``, not by the
+source table, so ``diagnoses_icd`` feeds ``condition_occurrence``,
+``observation``, ``procedure_occurrence`` and ``measurement``, and
+``prescriptions`` feeds ``drug_exposure`` and ``device_exposure``. A code whose
+targets span two domains is written to both; there is no precedence rule.
+
+The count read "eight" between 2026-08-04 and 2026-08-06 because ``observation``
+was left out of the enumeration while being named in the routing sentence above
+it — the largest omission in the set at 18.1% of mapped diagnosis row weight.
+``device_exposure`` was settled separately on 2026-08-06, for the 2 NDC codes
+whose standard target is a device. Ten is: ``person``, ``observation_period``,
+``visit_occurrence``, ``death``, ``condition_occurrence``, ``observation``,
+``procedure_occurrence``, ``measurement``, ``drug_exposure``,
+``device_exposure``.
 
 ``measurement`` being populated is **not** lab coverage. MIMIC-IV v2.2's
 ``d_labitems`` carries no lab code at all, only free text, so there is nothing
@@ -132,13 +142,45 @@ class Coverage:
         }
 
 
-def maps_to_sql(*, cdm_schema: str) -> str:
-    """The only mapping expression in this project.
+def maps_to_join(*, cdm_schema: str, source: str = "src") -> str:
+    """The only mapping join in this project — measurement and load share it.
 
     A single left join through ``concept_relationship`` on ``"Maps to"``, with the
     target required to be a standard concept. Left, not inner: an inner join
     would silently drop unmapped codes and turn a coverage question into a
     survivorship one.
+
+    Extracted from :func:`maps_to_sql` on 2026-08-06 so the ETL can join through
+    the *same text* rather than a second copy. The reason is the guard, not
+    tidiness: ``tests/test_mapping_discipline.py`` walks this module and the SQL
+    it generates, so a mapping join written anywhere else would be a mapping
+    path nothing checks. ``source`` is the CTE the caller aggregates — ``src``
+    for per-code coverage, a per-row CTE for the load. Both expose
+    ``source_code`` and ``source_vocabulary_id``; nothing else is assumed.
+
+    The aliases are part of the contract: ``c`` is the *source* concept (what
+    ``*_source_concept_id`` takes) and ``tgt`` the standard target.
+    """
+    return f"""
+        FROM        {source}
+        LEFT JOIN   {cdm_schema}.concept c
+                        ON  c.concept_code   = {source}.source_code
+                        AND c.vocabulary_id  = {source}.source_vocabulary_id
+        LEFT JOIN   {cdm_schema}.concept_relationship cr
+                        ON  cr.concept_id_1   = c.concept_id
+                        AND cr.relationship_id = '{MAPS_TO}'
+                        AND cr.invalid_reason IS NULL
+        LEFT JOIN   {cdm_schema}.concept tgt
+                        ON  tgt.concept_id       = cr.concept_id_2
+                        AND tgt.standard_concept = 'S'
+    """
+
+
+def maps_to_sql(*, cdm_schema: str) -> str:
+    """Per-code mapping, for coverage measurement.
+
+    The join itself is :func:`maps_to_join`; this adds the per-code projection
+    ``scripts/mapping_coverage.py`` aggregates.
     """
     return f"""
         SELECT  src.source_code,
@@ -147,17 +189,7 @@ def maps_to_sql(*, cdm_schema: str) -> str:
                 tgt.concept_id      AS target_concept_id,
                 tgt.concept_name    AS target_concept_name,
                 tgt.domain_id       AS target_domain_id
-        FROM        src
-        LEFT JOIN   {cdm_schema}.concept c
-                        ON  c.concept_code   = src.source_code
-                        AND c.vocabulary_id  = src.source_vocabulary_id
-        LEFT JOIN   {cdm_schema}.concept_relationship cr
-                        ON  cr.concept_id_1   = c.concept_id
-                        AND cr.relationship_id = '{MAPS_TO}'
-                        AND cr.invalid_reason IS NULL
-        LEFT JOIN   {cdm_schema}.concept tgt
-                        ON  tgt.concept_id       = cr.concept_id_2
-                        AND tgt.standard_concept = 'S'
+        {maps_to_join(cdm_schema=cdm_schema).strip()}
     """
 
 
