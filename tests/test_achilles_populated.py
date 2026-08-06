@@ -65,7 +65,9 @@ def test_the_manifest_carries_no_per_concept_value(manifest):
         "analyses_completed",
         "schema_errors",
         "failed_analysis_id",
-        "analyses_defined",
+        "in_catalogue",
+        "executed",
+        "not_executed_non_default",
         "analyses_producing_rows",
         "achilles",
         "loader",
@@ -96,8 +98,41 @@ def test_the_manifest_carries_no_per_concept_value(manifest):
 def test_every_analysis_is_classified_into_one_of_three_classes(manifest):
     assert set(manifest["analysis_classification"]) == CLASSES
     for name, counts in manifest["analysis_classification"].items():
-        assert counts["analyses_defined"] > 0, name
-        assert counts["analyses_producing_rows"] <= counts["analyses_defined"], name
+        assert counts["in_catalogue"] > 0, name
+        assert counts["analyses_producing_rows"] <= counts["in_catalogue"], name
+        assert counts["executed"] + counts["not_executed_non_default"] == counts["in_catalogue"], (
+            f"{name}: executed + never-run must account for the whole catalogue slice"
+        )
+
+
+def test_the_two_denominators_reconcile(manifest):
+    """294 is the catalogue; 194 is what executed. They must add up.
+
+    The first version of this manifest reported a classification totalling 294
+    beside an execution count of 194 and said nothing about the gap — two
+    denominators presented as if they were one. Achilles runs its DEFAULT set
+    when no analysis-id filter is passed, and `is_default` splits the catalogue
+    194/100.
+
+    Asserted arithmetically rather than documented, so the two cannot drift
+    apart again: the per-class executed counts must sum to the run's own
+    completed count.
+    """
+    classes = manifest["analysis_classification"].values()
+    assert sum(c["executed"] for c in classes) == manifest["analyses_completed"]
+    assert sum(c["executed"] for c in classes) == manifest["analyses_started"]
+    # And the gap is fully accounted for as never-run, not as failure.
+    assert sum(c["not_executed_non_default"] for c in classes) > 0
+    assert manifest["schema_errors"] == 0
+    assert manifest["outcome"] == "completed"
+
+
+def test_the_denominator_difference_is_explained_in_the_manifest(manifest):
+    """A reader must be able to reconcile 294 and 194 from the artifact alone."""
+    note = manifest["what_the_counts_count"]
+    assert "TWO DENOMINATORS" in note
+    assert "is_default" in note
+    assert "achilles_results_dist" in note
 
 
 def test_the_date_shift_warning_survives(manifest):
@@ -107,7 +142,7 @@ def test_the_date_shift_warning_survives(manifest):
     note = manifest["what_the_classes_mean"]
     assert "NOT quotable" in note
     assert "de-identification" in note
-    assert manifest["analysis_classification"]["date-shifted-uninterpretable"]["analyses_defined"]
+    assert manifest["analysis_classification"]["date-shifted-uninterpretable"]["executed"] > 0
 
 
 def test_scope_is_not_a_hardcoded_roster(manifest):

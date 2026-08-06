@@ -151,14 +151,31 @@ Alongside the two standing project guards:
 ```
 scale_evidence:        none
 hosp_only_admissions:  untested-on-demo    # ← retired for v1 2026-08-06, no branch to defend
-dqd_evidence:          structural-only     # ← retired by the Now #3 populated run
+dqd_evidence:          structural-only     # ← STILL STANDS; see below
 ```
 
 The values above are what *this* run carried and are left as written. The
-annotations mark guards retired since. `hosp_only_admissions` was retired
-because `visit_occurrence` derives from `admissions` alone and never reads
-`icustays` — there is no untested branch for a fixture to defend in v1. Reopen
-if a derivation ever consults `icustays`.
+annotations mark guards retired since.
+
+**`dqd_evidence: structural-only` is NOT retired.** This line previously read
+*"← retired by the Now #3 populated run"*, which was **false when written and
+still is**: it described a retirement in the future tense as though it had
+happened. **DQD has not been re-run against the populated CDM.** Achilles has
+(2026-08-06, `manifests/achilles-populated.json`, 194 of 194) — and Achilles is
+a different tool answering a different question. DQD's structural-only evidence
+stands until `make dqd` is run against the populated model and its result JSON
+replaces the empty-CDM one. Corrected 2026-08-06; old wording struck rather than
+deleted, the same treatment the push rule and `hosp_only_admissions` got.
+
+The general point, since this is the second instance in one session: **a guard
+annotated with the event that *will* retire it reads, later, as though that
+event occurred.** `hosp_only_admissions` below is a real retirement — the event
+happened and is recorded with its reason and its reopen condition. This one was
+an anticipation wearing the same clothes.
+
+`hosp_only_admissions` was retired because `visit_occurrence` derives from
+`admissions` alone and never reads `icustays` — there is no untested branch for
+a fixture to defend in v1. Reopen if a derivation ever consults `icustays`.
 
 ### Also not exercised here
 

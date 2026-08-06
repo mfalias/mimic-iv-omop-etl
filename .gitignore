@@ -42,3 +42,7 @@ config/local.yaml
 
 # Local agent config
 .claude/settings.local.json
+
+# DatabaseConnector drops this in the repo root when a query fails. It carries
+# the failing SQL and this machine's paths; it is a crash artefact, not a record.
+errorReportSql.txt

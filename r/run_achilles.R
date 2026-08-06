@@ -188,20 +188,34 @@ if (state == "populated") {
   table_rows <- DatabaseConnector::querySql(conn, counts_sql)
   names(table_rows) <- tolower(names(table_rows))
 
+  # is_default matters and was missed on the first pass. Achilles' achilles()
+  # with analysisIds = NULL runs its DEFAULT set, not the whole catalogue — and
+  # the catalogue splits exactly 194 default / 100 non-default. So the 100 were
+  # never executed. Carrying the flag through is what lets the manifest report
+  # "of the catalogue" and "of what ran" as separate figures instead of quietly
+  # mixing them.
   analyses <- DatabaseConnector::querySql(
     conn,
     sprintf(
-      "SELECT analysis_id, category, analysis_name FROM %s.achilles_analysis",
+      "SELECT analysis_id, category, analysis_name, is_default FROM %s.achilles_analysis",
       results_schema
     )
   )
   names(analyses) <- tolower(names(analyses))
 
+  # BOTH results tables. achilles_results_dist holds the distribution analyses
+  # and was omitted on the first pass, which undercounted analyses-producing-rows
+  # (104 against an actual 129). An analysis that wrote only to _dist looked as
+  # though it produced nothing.
   produced <- DatabaseConnector::querySql(
     conn,
     sprintf(
-      "SELECT analysis_id, COUNT(*) AS N FROM %s.achilles_results GROUP BY analysis_id",
-      results_schema
+      "SELECT analysis_id, COUNT(*) AS N FROM (
+         SELECT analysis_id FROM %s.achilles_results
+         UNION ALL
+         SELECT analysis_id FROM %s.achilles_results_dist
+       ) all_results GROUP BY analysis_id",
+      results_schema, results_schema
     )
   )
   names(produced) <- tolower(names(produced))
@@ -226,18 +240,25 @@ if (state == "populated") {
   rows_for <- produced$n[match(analyses$analysis_id, produced$analysis_id)]
   rows_for[is.na(rows_for)] <- 0
 
+  # Three counts per class, not one, because they have different denominators
+  # and the first version reported only the widest of them beside an execution
+  # count of 194 — two denominators side by side with nothing saying so.
   classification <- lapply(split(seq_along(klass), klass), function(idx) {
     list(
-      analyses_defined = length(idx),
+      in_catalogue = length(idx),
+      executed = sum(analyses$is_default[idx] == 1),
+      not_executed_non_default = sum(analyses$is_default[idx] == 0),
       analyses_producing_rows = sum(rows_for[idx] > 0)
     )
   })
 
   message("\n--- analysis classification")
+  message("    (in catalogue / executed / never run / produced rows)")
   for (k in names(classification)) {
+    cc <- classification[[k]]
     message(sprintf(
-      "    %-30s %3d defined, %3d produced rows",
-      k, classification[[k]]$analyses_defined, classification[[k]]$analyses_producing_rows
+      "    %-30s %3d / %3d / %3d / %3d",
+      k, cc$in_catalogue, cc$executed, cc$not_executed_non_default, cc$analyses_producing_rows
     ))
   }
 
@@ -341,6 +362,21 @@ manifest <- list(
     "Confirmed 2026-08-06; smallCellCount is 0 because not committing is the boundary,",
     "not a suppression threshold."
   ),
+  what_the_counts_count = if (state == "empty") NULL else paste(
+    "TWO DENOMINATORS, STATED because the first version of this manifest put them",
+    "side by side without doing so. analyses_started/analyses_completed count",
+    "analyses ACTUALLY EXECUTED: 194. analysis_classification's in_catalogue counts",
+    "entries in achilles_analysis: 294. The gap is not a failure, a filter or a skip —",
+    "Achilles' achilles() with analysisIds = NULL runs its DEFAULT set, and the",
+    "catalogue splits exactly 194 is_default=1 / 100 is_default=0. The 100 were never",
+    "executed and produced no rows and no achilles_performance entry. Verified: every",
+    "one of the 194 default analyses has a performance row (0 missing), and no",
+    "performance row lacks a catalogue entry. No analysis-id filter was passed by this",
+    "project. Each class therefore reports in_catalogue, executed, and",
+    "not_executed_non_default, which sum correctly within the class.",
+    "analyses_producing_rows counts BOTH achilles_results and achilles_results_dist;",
+    "counting only the first undercounted it (104 against 129)."
+  ),
   what_the_classes_mean = if (state == "empty") NULL else paste(
     "interpretable: in v1 scope and not keyed on calendar time.",
     "date-shifted-uninterpretable: MIMIC relocates each patient's dates into a random",
@@ -365,10 +401,12 @@ manifest <- list(
     )
   } else {
     paste(
-      "Achilles over the populated CDM. Every analysis was run — none excluded —",
-      "because Now #2's amendment 2 already established that using Achilles'",
-      "analysis-id filter to avoid awkward output is selecting the evidence to fit",
-      "the criterion. What the run evidences is that a second, independent OHDSI",
+      "Achilles over the populated CDM. NO analysis-id filter was passed by this",
+      "project — Achilles ran its own default set, 194 of the 294 catalogue entries.",
+      "Not passing a filter is the deliberate part, per Now #2's amendment 2: using",
+      "one to avoid awkward output is selecting the evidence to fit the criterion.",
+      "But 'all 294 ran' would be false, and see what_the_counts_count for the",
+      "reconciliation. What the run evidences is that a second, independent OHDSI",
       "tool computes its full descriptive battery over this model and completes.",
       "It evidences NOTHING about population-level epidemiology: 100 patients is",
       "not a population, scale_evidence is none, and the calendar axis is an",

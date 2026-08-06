@@ -15,15 +15,21 @@
   "achilles_evidence": "populated",
   "analysis_classification": {
     "date-shifted-uninterpretable": {
-      "analyses_defined": 35,
+      "in_catalogue": 35,
+      "executed": 34,
+      "not_executed_non_default": 1,
       "analyses_producing_rows": 32
     },
     "interpretable": {
-      "analyses_defined": 181,
-      "analyses_producing_rows": 71
+      "in_catalogue": 181,
+      "executed": 109,
+      "not_executed_non_default": 72,
+      "analyses_producing_rows": 96
     },
     "out-of-v1-scope": {
-      "analyses_defined": 78,
+      "in_catalogue": 78,
+      "executed": 51,
+      "not_executed_non_default": 27,
       "analyses_producing_rows": 1
     }
   },
@@ -73,6 +79,7 @@
   ],
   "results_committed": false,
   "why_results_are_not_committed": "achilles_results holds per-concept frequency counts over real demo records — 'this concept occurs N times in these 100 patients' — which is exactly the class the 2026-07-30 licensing decision withheld: codes are published, frequencies are not. So the table stays in Postgres, uncommitted, the same treatment vocab/ and data/ get. This manifest carries counts OF ANALYSES, never a value FROM one. Confirmed 2026-08-06; smallCellCount is 0 because not committing is the boundary, not a suppression threshold.",
+  "what_the_counts_count": "TWO DENOMINATORS, STATED because the first version of this manifest put them side by side without doing so. analyses_started/analyses_completed count analyses ACTUALLY EXECUTED: 194. analysis_classification's in_catalogue counts entries in achilles_analysis: 294. The gap is not a failure, a filter or a skip — Achilles' achilles() with analysisIds = NULL runs its DEFAULT set, and the catalogue splits exactly 194 is_default=1 / 100 is_default=0. The 100 were never executed and produced no rows and no achilles_performance entry. Verified: every one of the 194 default analyses has a performance row (0 missing), and no performance row lacks a catalogue entry. No analysis-id filter was passed by this project. Each class therefore reports in_catalogue, executed, and not_executed_non_default, which sum correctly within the class. analyses_producing_rows counts BOTH achilles_results and achilles_results_dist; counting only the first undercounted it (104 against 129).",
   "what_the_classes_mean": "interpretable: in v1 scope and not keyed on calendar time. date-shifted-uninterpretable: MIMIC relocates each patient's dates into a random future window (demo visits span 2110-2201, birth years 2030-2149), so these describe de-identification rather than clinical reality and are NOT quotable — they are the one class that produces a plausible-looking trend rather than an obviously empty result. out-of-v1-scope: the CDM table the category describes holds no rows because v1 does not load it. Empty by construction, not a finding. Scope is derived from actual row counts, so it follows v1 rather than a hardcoded list.",
-  "note": "Achilles over the populated CDM. Every analysis was run — none excluded — because Now #2's amendment 2 already established that using Achilles' analysis-id filter to avoid awkward output is selecting the evidence to fit the criterion. What the run evidences is that a second, independent OHDSI tool computes its full descriptive battery over this model and completes. It evidences NOTHING about population-level epidemiology: 100 patients is not a population, scale_evidence is none, and the calendar axis is an artefact of de-identification. Read analysis_classification before quoting anything, and note that no value from any analysis appears in this file."
+  "note": "Achilles over the populated CDM. NO analysis-id filter was passed by this project — Achilles ran its own default set, 194 of the 294 catalogue entries. Not passing a filter is the deliberate part, per Now #2's amendment 2: using one to avoid awkward output is selecting the evidence to fit the criterion. But 'all 294 ran' would be false, and see what_the_counts_count for the reconciliation. What the run evidences is that a second, independent OHDSI tool computes its full descriptive battery over this model and completes. It evidences NOTHING about population-level epidemiology: 100 patients is not a population, scale_evidence is none, and the calendar axis is an artefact of de-identification. Read analysis_classification before quoting anything, and note that no value from any analysis appears in this file."
 }

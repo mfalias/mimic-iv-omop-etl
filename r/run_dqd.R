@@ -22,7 +22,11 @@
 # one. This script prints and stores counts, never a pass rate: a pass rate over
 # an empty CDM approaches 100% and means nothing, which is exactly the class of
 # number this project refuses to produce. The result carries
-# dqd_evidence: structural-only, retired by the populated run in Now #3.
+# dqd_evidence: structural-only, which will be retired by a populated DQD run.
+# NOT YET DONE as of 2026-08-06 — Achilles has been re-run over the populated
+# CDM and DQD has not, so this label still stands. Phrased in the future tense
+# deliberately: the same sentence in docs/dqd-setup.md was written as though the
+# retirement had already happened and had to be corrected.
 #
 # The vocabulary tables are empty here too — the Athena download is gated on a
 # UMLS licence — so concept-level checks resolve NA via conceptIsMissing. That

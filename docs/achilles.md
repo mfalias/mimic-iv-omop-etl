@@ -25,15 +25,36 @@ Point 2 is the dangerous one. An empty result is obviously empty; **a date-shift
 
 Every analysis is classified in `manifests/achilles-populated.json`:
 
-| class | defined | produced rows | meaning |
-|---|---:|---:|---|
-| `interpretable` | 181 | 71 | in scope, not keyed on calendar time |
-| `date-shifted-uninterpretable` | 35 | 32 | numbers exist; the time axis is synthetic. **Not quotable.** |
-| `out-of-v1-scope` | 78 | 1 | the category's CDM table holds no rows. Empty **by construction**, not a finding. |
+| class | in catalogue | executed | never run | produced rows | meaning |
+|---|---:|---:|---:|---:|---|
+| `interpretable` | 181 | 109 | 72 | 96 | in scope, not keyed on calendar time |
+| `date-shifted-uninterpretable` | 35 | 34 | 1 | 32 | numbers exist; the time axis is synthetic. **Not quotable.** |
+| `out-of-v1-scope` | 78 | 51 | 27 | 1 | the category's CDM table holds no rows. Empty **by construction**, not a finding. |
+| **total** | **294** | **194** | **100** | **129** | |
+
+### Two denominators, and why they differ
+
+**294 is the catalogue. 194 is what executed.** They are different measurements and the first version of this page put them side by side without saying so.
+
+`Achilles::achilles()` with `analysisIds = NULL` runs its **default** set, and `achilles_analysis.is_default` splits the catalogue exactly **194 / 100**. The 100 non-default analyses were never executed: they produced no rows in either results table and no `achilles_performance` entry.
+
+This is Achilles' own curation, not a filter this project applied and not a schema-applicability judgement. Verified three ways:
+
+- `achilles_performance` holds **194** rows — one per default analysis
+- **0** default analyses lack a performance row
+- **0** performance rows lack a catalogue entry
+
+So nothing was skipped silently: `outcome: completed`, 0 schema errors, and the executed counts sum to 194 exactly (109 + 34 + 51).
+
+**One error did occur and was swallowed, and `schema_errors: 0` would not have caught it.** On the first run against a fresh results schema, Achilles emits a malformed statement — `drop index cdm_results.` — and DatabaseConnector writes an `errorReportSql.txt`. It is non-fatal, internal to Achilles' index handling, and does not recur once the tables exist. It is **not** a schema error against this CDM: the `schema_errors` counter greps for *does not exist* and *undefined column*, and this is a syntax error in SQL Achilles generated for itself. Named here because "0 schema errors" is a narrower claim than "nothing went wrong", and the difference should not have to be rediscovered. That file is now gitignored; one copy was committed unintentionally in `528dcab` and carries no path, secret or demo data.
 
 **Scope is derived, not declared.** A category is in scope when the CDM table it describes actually holds rows — read from the database on every run. So if v1 later loads `visit_detail`, its 15 analyses reclassify themselves with nobody editing a list. v1 has already widened twice (six domains → eight → ten tables), and a hardcoded roster would have rotted both times.
 
-**No analysis was excluded from the run.** Achilles accepts an analysis-id filter and it was deliberately not used, on the precedent set when the empty run's failing analysis was left in: *using it to avoid awkward output is selecting the evidence to fit the criterion*. Classification happens in the artifact, after the fact, where a reader can see what was classified and disagree.
+**No analysis-id filter was passed by this project.** Achilles accepts one and it was deliberately not used, on the precedent set when the empty run's failing analysis was left in: *using it to avoid awkward output is selecting the evidence to fit the criterion*. Classification happens in the artifact, after the fact, where a reader can see what was classified and disagree.
+
+That is not the same as *"all 294 ran"* — an earlier version of this page said so and it was wrong. Not filtering is the deliberate act; running 194 is Achilles' default, described above.
+
+**`analyses_producing_rows` counts both `achilles_results` and `achilles_results_dist`.** The first version counted only the former, which undercounted it at 104 against an actual 129 — an analysis writing only distribution rows looked as though it produced nothing.
 
 ### The one out-of-scope analysis that produced rows
 
