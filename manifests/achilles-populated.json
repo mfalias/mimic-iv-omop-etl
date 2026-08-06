@@ -1,0 +1,78 @@
+{
+  "tool": "Achilles",
+  "version": "1.8",
+  "cdm_state": "populated",
+  "cdm_ddl_tag": "v5.4.2",
+  "outcome": "completed",
+  "analyses_started": 194,
+  "analyses_completed": 194,
+  "schema_errors": 0,
+  "failed_analysis_id": "NA",
+  "failure_class": null,
+  "error_message": null,
+  "cdm_structure_accepted": true,
+  "scale_evidence": "none",
+  "achilles_evidence": "populated",
+  "analysis_classification": {
+    "date-shifted-uninterpretable": {
+      "analyses_defined": 35,
+      "analyses_producing_rows": 32
+    },
+    "interpretable": {
+      "analyses_defined": 181,
+      "analyses_producing_rows": 71
+    },
+    "out-of-v1-scope": {
+      "analyses_defined": 78,
+      "analyses_producing_rows": 1
+    }
+  },
+  "cross_check_vs_load_manifest": [
+    {
+      "table": "drug_exposure",
+      "achilles": 15128,
+      "loader": 15128,
+      "agrees": true
+    },
+    {
+      "table": "device_exposure",
+      "achilles": 9,
+      "loader": 9,
+      "agrees": true
+    },
+    {
+      "table": "measurement",
+      "achilles": 33,
+      "loader": 33,
+      "agrees": true
+    },
+    {
+      "table": "observation",
+      "achilles": 817,
+      "loader": 817,
+      "agrees": true
+    },
+    {
+      "table": "condition_occurrence",
+      "achilles": 3824,
+      "loader": 3824,
+      "agrees": true
+    },
+    {
+      "table": "procedure_occurrence",
+      "achilles": 36,
+      "loader": 36,
+      "agrees": true
+    },
+    {
+      "table": "person",
+      "achilles": 100,
+      "loader": 100,
+      "agrees": true
+    }
+  ],
+  "results_committed": false,
+  "why_results_are_not_committed": "achilles_results holds per-concept frequency counts over real demo records — 'this concept occurs N times in these 100 patients' — which is exactly the class the 2026-07-30 licensing decision withheld: codes are published, frequencies are not. So the table stays in Postgres, uncommitted, the same treatment vocab/ and data/ get. This manifest carries counts OF ANALYSES, never a value FROM one. Confirmed 2026-08-06; smallCellCount is 0 because not committing is the boundary, not a suppression threshold.",
+  "what_the_classes_mean": "interpretable: in v1 scope and not keyed on calendar time. date-shifted-uninterpretable: MIMIC relocates each patient's dates into a random future window (demo visits span 2110-2201, birth years 2030-2149), so these describe de-identification rather than clinical reality and are NOT quotable — they are the one class that produces a plausible-looking trend rather than an obviously empty result. out-of-v1-scope: the CDM table the category describes holds no rows because v1 does not load it. Empty by construction, not a finding. Scope is derived from actual row counts, so it follows v1 rather than a hardcoded list.",
+  "note": "Achilles over the populated CDM. Every analysis was run — none excluded — because Now #2's amendment 2 already established that using Achilles' analysis-id filter to avoid awkward output is selecting the evidence to fit the criterion. What the run evidences is that a second, independent OHDSI tool computes its full descriptive battery over this model and completes. It evidences NOTHING about population-level epidemiology: 100 patients is not a population, scale_evidence is none, and the calendar axis is an artefact of de-identification. Read analysis_classification before quoting anything, and note that no value from any analysis appears in this file."
+}

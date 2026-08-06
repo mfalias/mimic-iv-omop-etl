@@ -83,7 +83,10 @@ make cdm-source                          # the CDM's own metadata row
 make cdm-load                            # the ten v1 tables
 make cdm-checks                          # orphan foreign keys
 make cdm-ddl STEPS=constraints NO_RECREATE=1
+make achilles                            # OHDSI Achilles over the populated CDM
 ```
+
+**Achilles completes over the populated model — 194 of 194 analyses, 0 schema errors** — and its counts agree with the loader's on all 7 tables it exposes, which is three independent code paths over one model. It evidences nothing about population-level epidemiology, and [`docs/achilles.md`](docs/achilles.md) is explicit about why: 100 patients is not a population, most of the CDM is deliberately empty, and **the calendar axis is an artefact of de-identification** — MIMIC relocates each patient's dates into a random future window, so demo visits span 91 years. Every analysis is classified `interpretable` (181), `date-shifted-uninterpretable` (35) or `out-of-v1-scope` (78), and the results table itself is never committed.
 
 **The order is the design.** Constraints go last because most of the CDM's foreign keys point at `CONCEPT`, so the load runs in a window where they are not yet enforced — and `make cdm-checks` is the pre-flight for that window, naming every column and row count involved instead of surfacing one opaque `ALTER TABLE` error. `make cdm-load` writes parents before children regardless, so the suite finds nothing because the design is right rather than because nothing was examined.
 

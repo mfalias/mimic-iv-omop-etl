@@ -1,6 +1,7 @@
 {
-  "tests": 160,
+  "tests": 168,
   "per_file": {
+    "tests/test_achilles_populated.py": 8,
     "tests/test_cdm_ddl.py": 16,
     "tests/test_cdm_source.py": 6,
     "tests/test_claim_discipline.py": 6,

@@ -91,6 +91,13 @@ outcome <- tryCatch(
       cdmVersion = cfg$cdm$version,
       outputFolder = output_folder,
       createTable = TRUE,
+      # No cell suppression, on a populated run as well as an empty one.
+      # Deliberate (decision 2026-08-06): the disclosure boundary here is that
+      # achilles_results is NEVER COMMITTED — it stays in Postgres like vocab/
+      # and data/ — so a threshold would protect nothing while making the local
+      # artefact incomplete for inspection. Not committing is a clearer line
+      # than a number nobody has justified for this dataset. If output is ever
+      # published, the threshold becomes part of that decision, not this one.
       smallCellCount = 0
     )
     "completed"
@@ -137,6 +144,157 @@ structural_error <- schema_errors > 0 ||
 arithmetic_on_empty <- !is.na(error_message) &&
   grepl("division by zero", error_message, ignore.case = TRUE)
 
+# --- classifying what the analyses can and cannot say --------------------------
+# Populated runs only. Three classes, because "Achilles ran and produced numbers"
+# is true of all of them and means something different in each.
+#
+# SCOPE IS DERIVED, NOT DECLARED. Each Achilles category names a CDM table, and a
+# category is in scope when that table holds rows. So if v1 later loads
+# visit_detail, its 15 analyses reclassify themselves on the next run with nobody
+# editing a list — the same principle sql/checks/etl_row_level.sql uses for
+# vacuity. A hardcoded roster would rot the first time v1 widened, which it has
+# already done twice (six domains -> eight -> ten tables).
+CATEGORY_TABLE <- c(
+  "Person" = "person", "Observation Period" = "observation_period",
+  "Visit Occurrence" = "visit_occurrence", "Visit Detail" = "visit_detail",
+  "Condition Occurrence" = "condition_occurrence", "Drug Exposure" = "drug_exposure",
+  "Procedure Occurrence" = "procedure_occurrence", "Observation" = "observation",
+  "Measurement" = "measurement", "Device Exposure" = "device_exposure",
+  "Death" = "death", "Cost" = "cost", "Payer Plan Period" = "payer_plan_period",
+  "Provider" = "provider", "Location" = "location", "Care Site" = "care_site",
+  "Note" = "note", "Condition Era" = "condition_era", "Drug Era" = "drug_era"
+)
+
+# MIMIC shifts every patient's dates into a random future window: demo visits
+# span 2110-2201 and birth years run 2030-2149, for 100 patients over what is
+# really a few years of admissions. So any analysis keyed on calendar time
+# describes de-identification, not clinical reality — and unlike an empty result
+# it produces a plausible-looking trend. That is the one class here that could
+# actively mislead, so it is named rather than dropped.
+CALENDAR_PATTERN <- "year|month|calendar"
+
+classification <- NULL
+cross_check <- NULL
+if (state == "populated") {
+  conn <- DatabaseConnector::connect(conn_details)
+
+  counts_sql <- paste(
+    sprintf(
+      "SELECT '%s' AS TBL, COUNT(*) AS N FROM %s.%s",
+      unname(CATEGORY_TABLE), cdm_schema, unname(CATEGORY_TABLE)
+    ),
+    collapse = " UNION ALL "
+  )
+  table_rows <- DatabaseConnector::querySql(conn, counts_sql)
+  names(table_rows) <- tolower(names(table_rows))
+
+  analyses <- DatabaseConnector::querySql(
+    conn,
+    sprintf(
+      "SELECT analysis_id, category, analysis_name FROM %s.achilles_analysis",
+      results_schema
+    )
+  )
+  names(analyses) <- tolower(names(analyses))
+
+  produced <- DatabaseConnector::querySql(
+    conn,
+    sprintf(
+      "SELECT analysis_id, COUNT(*) AS N FROM %s.achilles_results GROUP BY analysis_id",
+      results_schema
+    )
+  )
+  names(produced) <- tolower(names(produced))
+  DatabaseConnector::disconnect(conn)
+
+  in_scope <- vapply(analyses$category, function(cat) {
+    # Completeness and General are meta-analyses over the model as a whole, not
+    # bound to one table, so they are always in scope. `%in%` rather than a NULL
+    # test: `[[` on a missing name raises in R rather than returning NULL.
+    if (!cat %in% names(CATEGORY_TABLE)) {
+      return(TRUE)
+    }
+    isTRUE(table_rows$n[match(CATEGORY_TABLE[[cat]], table_rows$tbl)] > 0)
+  }, logical(1))
+
+  calendar <- grepl(CALENDAR_PATTERN, analyses$analysis_name, ignore.case = TRUE)
+
+  klass <- ifelse(!in_scope, "out-of-v1-scope",
+    ifelse(calendar, "date-shifted-uninterpretable", "interpretable")
+  )
+
+  rows_for <- produced$n[match(analyses$analysis_id, produced$analysis_id)]
+  rows_for[is.na(rows_for)] <- 0
+
+  classification <- lapply(split(seq_along(klass), klass), function(idx) {
+    list(
+      analyses_defined = length(idx),
+      analyses_producing_rows = sum(rows_for[idx] > 0)
+    )
+  })
+
+  message("\n--- analysis classification")
+  for (k in names(classification)) {
+    message(sprintf(
+      "    %-30s %3d defined, %3d produced rows",
+      k, classification[[k]]$analyses_defined, classification[[k]]$analyses_producing_rows
+    ))
+  }
+
+  # --- cross-check: does a third tool reproduce the loader's row counts? -------
+  # This is the part of the run that is actually evidence about the ETL rather
+  # than about the toolchain. Achilles counts the CDM independently of
+  # src/mimic_omop/cdm/etl.py and of the SQL suites, so agreement is three code
+  # paths over one model — the same shape of check that caught the accounting
+  # defect on 2026-08-06, where two paths disagreed by one row.
+  #
+  # Analysis 1 gives persons. Analysis 1326 gives per-domain record counts; it is
+  # categorised "Visit Detail" and lands in out-of-v1-scope, yet reports entirely
+  # on in-scope tables because it stratifies clinical records BY visit_detail,
+  # which is empty. Recorded because it is the one case where the category-based
+  # scope rule and the analysis's actual subject disagree.
+  conn <- DatabaseConnector::connect(conn_details)
+  achilles_counts <- DatabaseConnector::querySql(conn, sprintf(
+    "SELECT stratum_2 AS TBL, count_value AS N FROM %s.achilles_results
+       WHERE analysis_id = 1326
+     UNION ALL
+     SELECT 'person', count_value FROM %s.achilles_results
+       WHERE analysis_id = 1 AND stratum_1 IS NULL",
+    results_schema, results_schema
+  ))
+  names(achilles_counts) <- tolower(names(achilles_counts))
+  DatabaseConnector::disconnect(conn)
+
+  load_manifest <- file.path(root, "manifests", "cdm-load.json")
+  cross_check <- NULL
+  if (file.exists(load_manifest) && nrow(achilles_counts) > 0) {
+    loaded <- jsonlite::fromJSON(load_manifest)$tables
+    cross_check <- lapply(seq_len(nrow(achilles_counts)), function(i) {
+      tbl <- achilles_counts$tbl[i]
+      list(
+        table = tbl,
+        achilles = as.integer(achilles_counts$n[i]),
+        loader = if (!is.null(loaded[[tbl]])) as.integer(loaded[[tbl]]) else NA_integer_,
+        agrees = identical(as.integer(achilles_counts$n[i]), as.integer(loaded[[tbl]]))
+      )
+    })
+    disagreements <- sum(!vapply(cross_check, function(x) isTRUE(x$agrees), logical(1)))
+    message(sprintf(
+      "\n--- cross-check against manifests/cdm-load.json: %d table(s), %d disagreement(s)",
+      length(cross_check), disagreements
+    ))
+    if (disagreements > 0) {
+      for (x in cross_check) {
+        if (!isTRUE(x$agrees)) {
+          message(sprintf(
+            "    MISMATCH %-24s achilles %s vs loader %s", x$table, x$achilles, x$loader
+          ))
+        }
+      }
+    }
+  }
+}
+
 # No timing claim: scale_evidence is none, and an empty-CDM runtime is not a
 # benchmark. Temp paths are deliberately excluded — a committed artefact should
 # not carry this machine's scratch directories.
@@ -171,19 +329,63 @@ manifest <- list(
   cdm_structure_accepted = !structural_error,
   scale_evidence = "none",
   achilles_evidence = if (state == "empty") "structural-only" else "populated",
-  note = paste(
-    "Toolchain smoke test against an empty CDM. It evidences one thing only:",
-    "whether a second, independent OHDSI tool accepts this CDM's structure.",
-    "Achilles does NOT run to completion against an empty CDM — analysis 2004",
-    "divides by the number of persons, which is zero by construction. That is",
-    "a consequence of the empty model, not a defect in it: no schema or column",
-    "error occurred, so the model itself was accepted. Every analysis is empty",
-    "by construction and no count from this run is quotable as a result. The",
-    "substantive Achilles criterion belongs to Now #3."
-  )
+  analysis_classification = classification,
+  cross_check_vs_load_manifest = cross_check,
+  results_committed = FALSE,
+  why_results_are_not_committed = if (state == "empty") NULL else paste(
+    "achilles_results holds per-concept frequency counts over real demo records —",
+    "'this concept occurs N times in these 100 patients' — which is exactly the class",
+    "the 2026-07-30 licensing decision withheld: codes are published, frequencies are",
+    "not. So the table stays in Postgres, uncommitted, the same treatment vocab/ and",
+    "data/ get. This manifest carries counts OF ANALYSES, never a value FROM one.",
+    "Confirmed 2026-08-06; smallCellCount is 0 because not committing is the boundary,",
+    "not a suppression threshold."
+  ),
+  what_the_classes_mean = if (state == "empty") NULL else paste(
+    "interpretable: in v1 scope and not keyed on calendar time.",
+    "date-shifted-uninterpretable: MIMIC relocates each patient's dates into a random",
+    "future window (demo visits span 2110-2201, birth years 2030-2149), so these",
+    "describe de-identification rather than clinical reality and are NOT quotable —",
+    "they are the one class that produces a plausible-looking trend rather than an",
+    "obviously empty result.",
+    "out-of-v1-scope: the CDM table the category describes holds no rows because v1",
+    "does not load it. Empty by construction, not a finding. Scope is derived from",
+    "actual row counts, so it follows v1 rather than a hardcoded list."
+  ),
+  note = if (state == "empty") {
+    paste(
+      "Toolchain smoke test against an empty CDM. It evidences one thing only:",
+      "whether a second, independent OHDSI tool accepts this CDM's structure.",
+      "Achilles does NOT run to completion against an empty CDM — analysis 2004",
+      "divides by the number of persons, which is zero by construction. That is",
+      "a consequence of the empty model, not a defect in it: no schema or column",
+      "error occurred, so the model itself was accepted. Every analysis is empty",
+      "by construction and no count from this run is quotable as a result. The",
+      "substantive Achilles criterion belongs to Now #3."
+    )
+  } else {
+    paste(
+      "Achilles over the populated CDM. Every analysis was run — none excluded —",
+      "because Now #2's amendment 2 already established that using Achilles'",
+      "analysis-id filter to avoid awkward output is selecting the evidence to fit",
+      "the criterion. What the run evidences is that a second, independent OHDSI",
+      "tool computes its full descriptive battery over this model and completes.",
+      "It evidences NOTHING about population-level epidemiology: 100 patients is",
+      "not a population, scale_evidence is none, and the calendar axis is an",
+      "artefact of de-identification. Read analysis_classification before quoting",
+      "anything, and note that no value from any analysis appears in this file."
+    )
+  }
 )
 
-target <- file.path(root, "manifests", "achilles-smoke.json")
+# The empty-CDM run is dated evidence closing a Now #2 criterion — 182 of 183
+# analyses, 0 schema errors — and a populated run must never overwrite it. The
+# target follows the CDM state rather than being fixed, so the two records
+# coexist and each keeps saying what was true when it ran.
+target <- file.path(
+  root, "manifests",
+  if (state == "empty") "achilles-smoke.json" else "achilles-populated.json"
+)
 writeLines(jsonlite::toJSON(manifest, auto_unbox = TRUE, pretty = TRUE), target)
 message("wrote ", target)
 message(sprintf("  outcome                 %s", outcome))
