@@ -203,10 +203,30 @@ visit:
   # contradicts itself on those 3. The union resolves it toward ED, which is the
   # inclusive reading; a reviewer could reasonably prefer the label.
   #
-  # WHAT edregtime MEANS. MIMIC-IV documents it as the emergency-department
-  # registration time (`edouttime` the departure). The repo carried no statement
-  # of this, so it is recorded here — and supported empirically rather than
-  # asserted, measured 2026-08-06 against the demo: all 182 admissions with both
+  # WHAT edregtime MEANS — CITED, then checked against the data. These are two
+  # different questions and the first version of this comment answered only the
+  # second, asserting "MIMIC-IV documents it as..." with no source. An empirical
+  # check validates an interpretation against THIS dataset; it cannot establish
+  # where the definition comes from. Both are recorded below.
+  #
+  # THE CITATION. MIMIC-IV documentation, hosp module, admissions table:
+  #   https://mimic.mit.edu/docs/iv/modules/hosp/admissions.html
+  #   checked 2026-08-06. Verbatim, on edregtime and edouttime:
+  #     "The date and time at which the patient was registered and discharged
+  #      from the emergency department."
+  #   and on the admission timestamps this rule compares against:
+  #     "admittime provides the date and time the patient was admitted to the
+  #      hospital, while dischtime provides the date and time the patient was
+  #      discharged from the hospital."
+  #
+  #   CAVEAT, recorded because it will age: that page states no MIMIC-IV version.
+  #   It documents MIMIC-IV generally; this project runs the v2.2 demo. The
+  #   definition is not known to differ across versions, but that is unverified —
+  #   the same class of version-sensitivity that made the OHDSI/MIMIC "stale
+  #   since February 2023" claim wrong on 2026-07-27.
+  #
+  # THE EMPIRICAL CHECK, which supports the interpretation without establishing
+  # it. Measured 2026-08-06 against the demo: all 182 admissions carrying both
   # timestamps have edregtime < edouttime (never inverted), the mean interval is
   # 9.1 hours, and 174 of 182 have edouttime AFTER admittime. So the ED episode
   # typically straddles the admission rather than ending before it — which is
