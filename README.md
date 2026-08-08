@@ -74,6 +74,35 @@ Read the two together: **`measurement` is in scope, and lab coverage is zero by 
 
 ~~*Scope, not state: **the CDM currently holds 0 rows in every domain** — the load is the next milestone and has not run.*~~ **The load ran 2026-08-06** — see [Building the CDM](#building-the-cdm) for what it wrote. `measurement` holds **33 rows, none of them a lab result**.
 
+## Concept mapping, measured rather than claimed
+
+Source codes reach standard concepts through Athena's `concept_relationship "Maps to"`, with **no string matching anywhere in the mapping path** — enforced by [`tests/test_mapping_discipline.py`](tests/test_mapping_discipline.py), which walks the module's AST for similarity imports and calls **and** scans the generated SQL for `LIKE`/`ILIKE`/pg_trgm, since pushing a fuzzy match into the database is the same violation one layer down.
+
+**Coverage is a rate with a stated denominator, and the denominator is codes *used in the source data*** — never dictionary size. `d_icd_diagnoses` ships complete at 109,775 rows against **1,474** `(code, vocabulary)` pairs actually used, so a rate over the dictionary would be a flattering number about nothing.
+
+| domain | source | rows mapped | row coverage | codes mapped | code coverage |
+|---|---|---:|---:|---:|---:|
+| `condition_occurrence` | `mimiciv.diagnoses_icd.icd_code` | 4,452 / 4,506 | **98.80%** | 1,451 / 1,474 | **98.44%** |
+| `drug_exposure` | `mimiciv.prescriptions.ndc` | 15,053 / 15,456 | **97.39%** | 1,228 / 1,249 | **98.32%** |
+
+Every unmapped code is named individually in [`docs/mapping-coverage.md`](docs/mapping-coverage.md), worst-first, with the frequencies withheld under ODbL — a residual you can name is evidence, a residual you summarise is not.
+
+**The two row denominators are not the same kind of number, and the drug one is a prefix.** 4,506 is every diagnosis row. 15,456 is *not* every prescription row: `prescriptions` holds **18,087**, of which **2,631 carry no NDC at all** and are excluded before coverage is computed. So 97.39% is coverage of prescriptions *that carry a code*, and coverage of all prescription rows is 15,053 / 18,087 = **83.23%**. Both reconcile exactly in `manifests/cdm-load.json` under `accounting` (15,053 mapped + 403 unmapped-and-named + 2,631 no-code = 18,087). Neither figure is wrong; quoting the first without the second would be.
+
+**These rates are not CDM table sizes.** They measure whether a source *code* resolves, not how many rows any table holds — and the load widened that gap rather than closing it, because rows route by the **target** concept's `domain_id` and a code whose targets span two domains is written to both. The 4,452 mapped `diagnoses_icd` rows became **4,710** target rows across four tables, of which `condition_occurrence` holds **3,824**. The mapping figures above yield none of that; [Building the CDM](#building-the-cdm) does.
+
+### The mapping was hand-checked, and the check is the evidence
+
+**50 codes, 52 lines, 0 mismatches** — reviewed by MF on 2026-08-03, verdict recorded in [`manifests/hand-check-sample.json`](manifests/hand-check-sample.json) beside the sample it was passed over.
+
+The sample is **row-weighted without replacement** (Efraimidis–Spirakis), 25 codes per path, drawn against a frame of 1,451 and 1,228 mapped codes. **Seed `20260803`, fixed before the draw** and recorded as such — a seed chosen after seeing the result selects the result. 50 codes yield 52 lines because every standard target of a sampled code is checked, not just the first. Every case raised was resolved by an **independent Athena lookup against the vocabulary**, not against the manifest being checked.
+
+**Two fidelity findings, neither a mismatch:** seven codes across ICD9CM and ICD10CM collapse onto two generic targets (`1340204`, `438046`); and `715.35`/`715.36` share a generic target but each retains a site-specific one, so site survives — a fan-out, not a loss.
+
+A separate **45-line adversarial set** covers four branches a row-weighted draw under-samples by construction — ICD-9 E-codes, 7-character ICD-10, multi-target and cross-domain codes — since canonicalisation misfires concentrate in rare codes, which is exactly where row weighting does not look. It also returned 0 mismatches and is **deliberately not counted toward the 50**, because a diagnostic set chosen for difficulty is not a random sample and averaging the two would misreport both.
+
+**What this verdict does not cover:** whether a source *row* became the right target *row*. That is a separate criterion, checked since 2026-08-06 by [`sql/checks/etl_row_level.sql`](sql/checks/etl_row_level.sql) and reported under [Row-level correctness](#row-level-correctness-and-how-much-of-it-is-real) — including how much of it could not have failed.
+
 ## Building the CDM
 
 ```bash
