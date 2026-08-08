@@ -1,6 +1,6 @@
 {
   "criterion": "50 mapped rows hand-checked against their source records, zero mismatches",
-  "what_this_verifies": "mapping correctness \u2014 that a source code resolves to the right standard concept. NOT ETL row-level correctness: nothing is loaded, and no source row has been checked against a target row.",
+  "what_this_verifies": "mapping correctness \u2014 that a source code resolves to the right standard concept. NOT ETL row-level correctness, which asks whether a source row became the right target row: that is a separate criterion, checked since 2026-08-06 by sql/checks/etl_row_level.sql. This verdict says nothing about it, in either direction.",
   "verdict": {
     "result": "0 mismatches",
     "criterion_met": true,

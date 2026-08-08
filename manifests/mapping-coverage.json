@@ -9,7 +9,8 @@
     "LOINC": "LOINC 2.80"
   },
   "cpt4_reconstituted": false,
-  "what_these_rates_are": "The mapping is measured \u2014 the rate at which MIMIC's source codes resolve to standard concepts through the vocabulary. It is NOT a populated CDM, and these rates are statements about code resolvability, not about rows that exist. Nothing downstream of the mapping has run.",
+  "what_these_rates_are": "The mapping is measured \u2014 the rate at which MIMIC's source codes resolve to standard concepts through the vocabulary. These rates are statements about code resolvability over source rows, NOT about how many rows any CDM table holds. A mapped source row is written to the table its TARGET concept's domain selects, and a code whose targets span two domains is written to both, so 4,452 mapped diagnoses_icd rows become 4,710 target rows across four tables, of which condition_occurrence holds 3,824. The reconciliation is in manifests/cdm-load.json under 'accounting' and cannot be derived from this file.",
+  "what_these_rates_are_superseded": "Until 2026-08-08 this manifest asserted 'It is NOT a populated CDM ... Nothing downstream of the mapping has run.' True when written 2026-07-30, false from 2026-08-06.",
   "denominator": "codes used in the source data, never dictionary size",
   "canonicalisation": {
     "condition_occurrence": {

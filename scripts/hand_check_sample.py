@@ -350,10 +350,20 @@ def main() -> None:
     # --- committed artifact: codes and concept ids only -----------------------
     payload = {
         "criterion": "50 mapped rows hand-checked against their source records, zero mismatches",
+        # CORRECTED 2026-08-08. This read "NOT ETL row-level correctness: nothing is
+        # loaded, and no source row has been checked against a target row." The scope
+        # boundary is permanent and is kept; the justification for it was a statement
+        # about 2026-08-03 and became false on 2026-08-06, when the load ran and
+        # sql/checks/etl_row_level.sql began checking exactly that. Same defect as the
+        # coverage manifest's "nothing downstream of the mapping has run", found in
+        # the same sweep: a caveat written in the present tense about a temporary
+        # state, in an artifact that outlived the state.
         "what_this_verifies": (
             "mapping correctness — that a source code resolves to the right standard "
-            "concept. NOT ETL row-level correctness: nothing is loaded, and no source "
-            "row has been checked against a target row."
+            "concept. NOT ETL row-level correctness, which asks whether a source row "
+            "became the right target row: that is a separate criterion, checked since "
+            "2026-08-06 by sql/checks/etl_row_level.sql. This verdict says nothing "
+            "about it, in either direction."
         ),
         **({"verdict": previous_verdict} if previous_verdict else {}),
         "sampling": {
