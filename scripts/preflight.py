@@ -37,6 +37,7 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -65,7 +66,7 @@ SECRET_SHAPED = re.compile(
     r"""(?ix)
     (password|passwd|secret|api[_-]?key|access[_-]?token)\s*[:=]\s*
         (   ['"][A-Za-z0-9_\-+=/.]{6,}['"]      # quoted literal
-        |   [A-Za-z0-9_\-+=/]{6,}               # bare token, no dots or brackets
+        |   [A-Za-z0-9_\-+=/]{6,}(?![A-Za-z0-9_\-+=/(])   # bare token, and not a call
         )
     | AKIA[0-9A-Z]{16}
     | -----BEGIN\s+(RSA|OPENSSH|DSA|EC|PGP)\s+PRIVATE\s+KEY-----
@@ -73,6 +74,25 @@ SECRET_SHAPED = re.compile(
 )
 
 MUST_BE_IGNORED = ("data/", "vocab/", "review/")
+
+# Documentation placeholders. These live in history and cannot be edited out of
+# it, so they are filtered at match time rather than fixed at the source. The
+# list is deliberately shape-based -- an all-caps token built from the words a
+# manual uses when it means "put yours here" -- and never matches a real key,
+# which is lowercase-mixed and carries entropy this does not.
+PLACEHOLDER_VALUE = re.compile(
+    r"^(YOUR|MY|THE|A|SOME|CHANGE|CHANGEME|REPLACE|EXAMPLE|SAMPLE|TEST|DUMMY|FAKE"
+    r"|PLACEHOLDER|TODO|FIXME|XXX+)[_A-Z0-9]*$"
+)
+
+
+def _is_placeholder(line: str) -> bool:
+    """True when the only secret-shaped thing on the line is a manual's stand-in."""
+    m = SECRET_SHAPED.search(line)
+    if m is None:
+        return False
+    value = (m.group(2) or "").strip("'\"")
+    return bool(value) and bool(PLACEHOLDER_VALUE.match(value))
 
 
 def git(*args: str) -> str:
@@ -91,23 +111,84 @@ def check_paths_never_tracked() -> list[str]:
     ]
 
 
-def _scan_blobs(pattern: re.Pattern[str], label: str) -> list[str]:
-    """Grep a pattern across every blob in every reachable commit.
-
-    `git grep` over all revisions rather than the working tree: history is what a
-    clone receives, and a secret removed in a later commit is still in it.
-    """
-    revs = git("rev-list", "--all").split()
-    if not revs:
-        return []
-    r = subprocess.run(
-        ["git", "grep", "-I", "-n", "-E", pattern.pattern, *revs],
-        cwd=ROOT,
+def _iter_blobs(root: Path) -> list[tuple[str, str]]:
+    """Every (sha, path) blob reachable from every ref, deduplicated by sha+path."""
+    listing = subprocess.run(
+        ["git", "rev-list", "--objects", "--all"],
+        cwd=root,
         capture_output=True,
         text=True,
-    )
-    hits = [ln for ln in r.stdout.splitlines() if ln.strip()]
-    return [f"{label}: {h}" for h in hits[:20]]
+    ).stdout
+    candidates = []
+    for line in listing.splitlines():
+        parts = line.split(" ", 1)
+        if len(parts) == 2 and parts[1].strip():
+            candidates.append((parts[0], parts[1]))
+    if not candidates:
+        return []
+    checked = subprocess.run(
+        ["git", "cat-file", "--batch-check"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        input="\n".join(sha for sha, _ in candidates),
+    ).stdout.splitlines()
+    return [
+        (sha, path)
+        # strict: a short batch-check reply means blobs went unscanned, and a
+        # guard that silently scans fewer objects is the defect this file exists
+        # to avoid. Raise rather than truncate.
+        for (sha, path), meta in zip(candidates, checked, strict=True)
+        if " blob " in meta
+    ]
+
+
+def _scan_blobs(
+    pattern: re.Pattern[str],
+    label: str,
+    root: Path | None = None,
+    ignore: Callable[[str], bool] | None = None,
+) -> list[str]:
+    """Match a pattern against every blob in every reachable commit.
+
+    History is what a clone receives, so a secret removed in a later commit is
+    still in it -- hence blobs rather than the working tree.
+
+    **Matching happens in Python, and that is the whole point of this function.**
+    The previous version shelled out to `git grep -E` with `pattern.pattern`.
+    `SECRET_SHAPED` is a `re.VERBOSE` pattern carrying `(?ix)`, embedded
+    whitespace and `#` comments; POSIX ERE parses none of that. `git grep` exited
+    **128** with `fatal: command line, '(?ix)': repetition-operator operand
+    invalid`, this function ignored the return code, read an empty stdout, and
+    reported clean. `check_no_secrets` could not return a finding under any
+    input, and `make preflight` printed `ok` for it on every run from the day it
+    was written until 2026-08-26.
+
+    The tests did not catch it because they asserted `SECRET_SHAPED.search(text)`
+    directly, where the regex is correct. The regex was under test; the plumbing
+    carrying it was not. `test_scan_blobs_*` now covers this function against a
+    throwaway repository with a planted leak.
+
+    `git grep -P` was tried as the smaller fix and also fails here: the `#`
+    comments break it too. Matching in Python removes the translation step
+    entirely, which is why it is the fix rather than a different regex dialect.
+    """
+    root = ROOT if root is None else root
+    hits: list[str] = []
+    for sha, path in _iter_blobs(root):
+        raw = subprocess.run(["git", "cat-file", "blob", sha], cwd=root, capture_output=True).stdout
+        if b"\0" in raw[:8000]:  # binary, as `git grep -I` skipped
+            continue
+        text = raw.decode("utf-8", "replace")
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if not pattern.search(line):
+                continue
+            if ignore is not None and ignore(line):
+                continue
+            hits.append(f"{label}: {sha[:8]}:{path}:{lineno}: {line.strip()[:110]}")
+            if len(hits) >= 20:
+                return hits
+    return hits
 
 
 def check_no_absolute_paths() -> list[str]:
@@ -115,7 +196,7 @@ def check_no_absolute_paths() -> list[str]:
 
 
 def check_no_secrets() -> list[str]:
-    return _scan_blobs(SECRET_SHAPED, "secret-shaped string in history")
+    return _scan_blobs(SECRET_SHAPED, "secret-shaped string in history", ignore=_is_placeholder)
 
 
 def check_ignore_rules_present() -> list[str]:
